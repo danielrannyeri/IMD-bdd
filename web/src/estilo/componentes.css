@@ -1,0 +1,785 @@
+/*
+  componentes.css
+  As pecas da interface. Uma classe por peca, escrita contra as fichas de
+  base.css, para que a troca de tema aconteca num lugar so.
+*/
+
+/* Moldura ---------------------------------------------------------------- */
+.moldura {
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  min-height: 100vh;
+  /* A lateral e sticky com 100vh, entao numa pagina longa o fundo dela
+     terminaria no meio. A coluna e pintada aqui, ate o fim da pagina. */
+  background: linear-gradient(
+    to right,
+    var(--superficie) 0 247px,
+    var(--borda) 247px 248px,
+    transparent 248px
+  );
+}
+
+.lateral {
+  display: flex;
+  flex-direction: column;
+  gap: var(--r5);
+  padding: var(--r5) var(--r4);
+  background: var(--superficie);
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+}
+
+.marca {
+  display: flex;
+  align-items: center;
+  gap: var(--r2);
+  font-size: 1.0625rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.marca-sinal {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  color: var(--serie-1);
+}
+
+.marca-nota {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--tinta-fraca);
+  letter-spacing: 0;
+}
+
+.navegacao {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.navegacao a {
+  display: flex;
+  align-items: center;
+  gap: var(--r3);
+  padding: var(--r2) var(--r3);
+  border-radius: var(--curva-pequena);
+  color: var(--tinta);
+  text-decoration: none;
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.navegacao a:hover {
+  background: var(--plano);
+  color: var(--tinta-forte);
+}
+
+.navegacao a[aria-current="page"] {
+  background: var(--serie-1-lavagem);
+  color: var(--serie-1);
+  font-weight: 600;
+}
+
+.navegacao svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+
+.rodape-lateral {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--r3);
+  font-size: 0.75rem;
+  color: var(--tinta-fraca);
+}
+
+.conteudo {
+  padding: var(--r6) var(--r7);
+  max-width: 1180px;
+  min-width: 0;
+}
+
+.cabecalho-tela {
+  display: flex;
+  flex-direction: column;
+  gap: var(--r2);
+  margin-bottom: var(--r6);
+}
+
+.cabecalho-tela p {
+  color: var(--tinta);
+  max-width: 68ch;
+  font-size: 0.9375rem;
+}
+
+/* Cartoes ---------------------------------------------------------------- */
+.cartao {
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: var(--curva);
+  padding: var(--r5);
+  box-shadow: var(--sombra);
+}
+
+.cartao + .cartao {
+  margin-top: var(--r5);
+}
+
+.cartao-cabeca {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--r4);
+  flex-wrap: wrap;
+  margin-bottom: var(--r4);
+}
+
+.cartao-cabeca h2 {
+  display: flex;
+  align-items: baseline;
+  gap: var(--r2);
+}
+
+.etiqueta-funcao {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--tinta-fraca);
+  background: var(--plano);
+  border: 1px solid var(--borda);
+  border-radius: 999px;
+  padding: 1px 7px;
+}
+
+.nota {
+  color: var(--tinta-fraca);
+  font-size: 0.8125rem;
+  max-width: 76ch;
+}
+
+/* Controles -------------------------------------------------------------- */
+.controles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--r4);
+  margin-bottom: var(--r4);
+}
+
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--r1);
+  min-width: 0;
+}
+
+.campo > span {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--tinta);
+}
+
+input[type="text"],
+input[type="search"],
+input[type="number"],
+select,
+textarea {
+  font: inherit;
+  color: var(--tinta-forte);
+  background: var(--superficie);
+  border: 1px solid var(--eixo);
+  border-radius: var(--curva-pequena);
+  padding: 7px 10px;
+}
+
+input[type="search"] {
+  min-width: 320px;
+}
+
+textarea {
+  resize: vertical;
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 0.8125rem;
+}
+
+select {
+  max-width: 420px;
+}
+
+.alternador {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--plano);
+  border: 1px solid var(--borda);
+  border-radius: var(--curva-pequena);
+}
+
+.alternador button {
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  padding: 4px 11px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--tinta);
+  cursor: pointer;
+}
+
+.alternador button[aria-pressed="true"] {
+  background: var(--superficie);
+  color: var(--tinta-forte);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(11, 11, 11, 0.06);
+}
+
+.caixa-marcar {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--r2);
+  font-size: 0.8125rem;
+  color: var(--tinta);
+  cursor: pointer;
+}
+
+.botao {
+  font: inherit;
+  font-weight: 550;
+  font-size: 0.875rem;
+  padding: 8px 16px;
+  border: 1px solid transparent;
+  border-radius: var(--curva-pequena);
+  background: var(--serie-1);
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.botao:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.botao-claro {
+  background: var(--superficie);
+  color: var(--tinta-forte);
+  border-color: var(--eixo);
+}
+
+.botao-tema {
+  font: inherit;
+  font-size: 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--r2);
+  padding: 6px 10px;
+  background: var(--plano);
+  color: var(--tinta);
+  border: 1px solid var(--borda);
+  border-radius: var(--curva-pequena);
+  cursor: pointer;
+}
+
+/* Metricas --------------------------------------------------------------- */
+.metricas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--r4);
+}
+
+.metrica {
+  display: flex;
+  flex-direction: column;
+  gap: var(--r1);
+}
+
+.metrica-rotulo {
+  font-size: 0.75rem;
+  color: var(--tinta);
+}
+
+.metrica-valor {
+  font-size: 1.875rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.metrica-pe {
+  font-size: 0.75rem;
+  color: var(--tinta-fraca);
+}
+
+/* Estados ---------------------------------------------------------------- */
+.estado {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--r3);
+  padding: var(--r4);
+  border-radius: var(--curva-pequena);
+  font-size: 0.875rem;
+  border: 1px solid var(--borda);
+}
+
+.estado svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin-top: 1px;
+}
+
+.estado-titulo {
+  font-weight: 600;
+  display: block;
+}
+
+.estado-corpo {
+  color: var(--tinta);
+  display: block;
+}
+
+/* Vazio nao e erro: e resposta legitima, e precisa parecer diferente de falha. */
+.estado-vazio {
+  background: var(--plano);
+  color: var(--tinta);
+  border-style: dashed;
+}
+
+.estado-carregando {
+  background: var(--plano);
+  color: var(--tinta-fraca);
+}
+
+/* Erro de rede e erro da API sao coisas diferentes e tem aparencia diferente:
+   um e a API fora do ar, o outro e a API recusando a consulta. */
+.estado-rede {
+  background: color-mix(in srgb, var(--grave) 10%, var(--superficie));
+  border-color: color-mix(in srgb, var(--grave) 40%, var(--borda));
+}
+
+.estado-rede svg {
+  color: var(--grave);
+}
+
+.estado-api {
+  background: color-mix(in srgb, var(--critico) 8%, var(--superficie));
+  border-color: color-mix(in srgb, var(--critico) 35%, var(--borda));
+}
+
+.estado-api svg {
+  color: var(--critico);
+}
+
+.estado-aviso {
+  background: color-mix(in srgb, var(--atencao) 14%, var(--superficie));
+  border-color: color-mix(in srgb, var(--atencao) 45%, var(--borda));
+}
+
+.estado-aviso svg {
+  color: var(--atencao);
+}
+
+.pulso {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--serie-1);
+  animation: pulsar 1.1s ease-in-out infinite;
+  margin-top: 5px;
+  flex: none;
+}
+
+@keyframes pulsar {
+  0%, 100% { opacity: 0.25; transform: scale(0.8); }
+  50% { opacity: 1; transform: scale(1); }
+}
+
+/* Tabelas ---------------------------------------------------------------- */
+.envoltorio-tabela {
+  overflow-x: auto;
+  border: 1px solid var(--borda);
+  border-radius: var(--curva-pequena);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+}
+
+thead th {
+  text-align: left;
+  font-weight: 600;
+  font-size: 0.75rem;
+  color: var(--tinta);
+  padding: var(--r2) var(--r3);
+  background: var(--plano);
+  border-bottom: 1px solid var(--borda);
+  white-space: nowrap;
+}
+
+tbody td {
+  padding: var(--r2) var(--r3);
+  border-bottom: 1px solid var(--linha-grade);
+  vertical-align: middle;
+}
+
+tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+tbody tr.clicavel {
+  cursor: pointer;
+}
+
+tbody tr.clicavel:hover {
+  background: var(--serie-1-lavagem);
+}
+
+/* Colunas que precisam alinhar na vertical usam figuras tabulares. Numero
+   grande e solto fica com as figuras proporcionais. */
+.numero {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.codigo {
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 0.78125rem;
+  font-weight: 500;
+}
+
+/* SQL -------------------------------------------------------------------- */
+/* Sempre visivel, nunca atras de um botao de detalhes: e o que permite a quem
+   recebe o numero conferir de onde ele veio. */
+.sql {
+  margin: 0;
+  padding: var(--r3) var(--r4);
+  background: var(--plano);
+  border: 1px solid var(--borda);
+  border-radius: var(--curva-pequena);
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  color: var(--tinta-forte);
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.selo-situacao {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--borda);
+  background: var(--plano);
+  color: var(--tinta);
+  white-space: nowrap;
+}
+
+.selo-situacao svg {
+  width: 12px;
+  height: 12px;
+}
+
+.selo-ok { color: var(--texto-bom); }
+.selo-ok svg { color: var(--bom); }
+.selo-falha { color: var(--critico); }
+.selo-espera { color: var(--grave); }
+
+/* Medidor ---------------------------------------------------------------- */
+/* A trilha e um passo mais claro da propria rampa, para que o estado leia ao
+   longo da barra inteira. */
+.medidor {
+  display: flex;
+  align-items: center;
+  gap: var(--r3);
+  min-width: 190px;
+}
+
+.medidor-trilha {
+  flex: 1;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--serie-1-trilha);
+  overflow: hidden;
+  position: relative;
+}
+
+.medidor-preenchido {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--serie-1);
+}
+
+.medidor-cheio { background: var(--atencao); }
+.medidor-excedido { background: var(--critico); }
+
+.medidor-valor {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.78125rem;
+  color: var(--tinta);
+  min-width: 46px;
+  text-align: right;
+}
+
+/* Graficos --------------------------------------------------------------- */
+.grafico {
+  width: 100%;
+  display: block;
+  overflow: visible;
+}
+
+.grafico-grade {
+  stroke: var(--linha-grade);
+  stroke-width: 1;
+}
+
+.grafico-eixo {
+  stroke: var(--eixo);
+  stroke-width: 1;
+}
+
+.grafico-tinta {
+  fill: var(--tinta-fraca);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.grafico-rotulo {
+  fill: var(--tinta-forte);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.grafico-linha {
+  fill: none;
+  stroke: var(--serie-1);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.grafico-area {
+  fill: var(--serie-1-lavagem);
+  stroke: none;
+}
+
+/* Anel de 2px na cor da superficie, para o ponto continuar legivel onde
+   cruza a linha. Faz parte do alvo de interacao, nao e so espaco. */
+.grafico-ponto {
+  fill: var(--serie-1);
+  stroke: var(--superficie);
+  stroke-width: 2;
+}
+
+.grafico-barra {
+  fill: var(--serie-1);
+}
+
+.grafico-alvo {
+  fill: transparent;
+  cursor: pointer;
+}
+
+.grafico-alvo:hover + .grafico-realce,
+.grafico-alvo:focus-visible + .grafico-realce {
+  opacity: 1;
+}
+
+.grafico-realce {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.dica {
+  position: absolute;
+  pointer-events: none;
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: var(--curva-pequena);
+  box-shadow: var(--sombra);
+  padding: var(--r2) var(--r3);
+  font-size: 0.78125rem;
+  line-height: 1.45;
+  white-space: nowrap;
+  z-index: 10;
+}
+
+.dica-titulo {
+  font-weight: 600;
+  display: block;
+}
+
+.dica-linha {
+  color: var(--tinta);
+  font-variant-numeric: tabular-nums;
+}
+
+.area-grafico {
+  position: relative;
+}
+
+/* O gráfico tem sempre uma tabela equivalente ao lado, acessivel pelo
+   alternador. Nada fica preso ao canal visual. */
+.visao {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: var(--r3);
+}
+
+@media (max-width: 900px) {
+  .moldura {
+    grid-template-columns: 1fr;
+    background: none;
+  }
+
+  .lateral {
+    position: static;
+    height: auto;
+    border-bottom: 1px solid var(--borda);
+  }
+
+  .navegacao {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .conteudo {
+    padding: var(--r5) var(--r4);
+  }
+
+  input[type="search"] {
+    min-width: 0;
+    width: 100%;
+  }
+}
+
+/* Halteres do sinal condicional ------------------------------------------ */
+.halteres-legenda {
+  display: flex;
+  gap: var(--r4);
+  flex-wrap: wrap;
+  margin-bottom: var(--r3);
+  font-size: 0.78125rem;
+  color: var(--tinta);
+}
+
+.halteres-chave {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--r2);
+}
+
+.halteres-ponto {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.halteres-ponto-1 { background: var(--serie-1); }
+.halteres-ponto-2 { background: var(--serie-2); }
+
+.grafico-haste {
+  stroke: var(--eixo);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.grafico-ponto-2 {
+  fill: var(--serie-2);
+  stroke: var(--superficie);
+  stroke-width: 2;
+}
+
+.leitura {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8125rem;
+  font-weight: 550;
+}
+
+.leitura svg { width: 15px; height: 15px; flex: none; }
+.leitura-antecipa { color: var(--tinta-forte); }
+.leitura-antecipa svg { color: var(--serie-1); }
+.leitura-neutra { color: var(--tinta-fraca); }
+
+/* Grafo da trilha -------------------------------------------------------- */
+.grafo-rolagem {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: var(--r2);
+  border: 1px solid var(--borda);
+  border-radius: var(--curva-pequena);
+  background: var(--plano);
+}
+
+.grafo {
+  display: block;
+}
+
+.grafo-no {
+  fill: var(--superficie);
+  stroke: var(--eixo);
+  stroke-width: 1;
+}
+
+.grafo-no-alvo {
+  stroke: var(--serie-1);
+  stroke-width: 2;
+}
+
+.grafo-no:hover {
+  stroke: var(--serie-1);
+}
+
+/* O texto do no usa ficha de texto, nunca a cor do dado: quem carrega a
+   magnitude e o comprimento da barra. */
+.grafo-codigo {
+  fill: var(--tinta-forte);
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.grafo-nome {
+  fill: var(--tinta-fraca);
+  font-size: 10.5px;
+}
+
+.grafo-taxa {
+  fill: var(--tinta);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.grafo-trilho {
+  fill: var(--serie-1-trilha);
+}
+
+.grafo-medida {
+  fill: var(--serie-1);
+}
+
+.grafo-aresta {
+  fill: none;
+  stroke: var(--eixo);
+  stroke-width: 1.5;
+}

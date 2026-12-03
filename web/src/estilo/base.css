@@ -1,0 +1,164 @@
+/*
+  base.css
+  Fichas de design do Trilha.
+
+  As cores vem de uma paleta validada por script: banda de luminosidade, piso de
+  croma, separacao para daltonismo e contraste contra a superficie, nos dois
+  modos. O modo escuro e escolhido, nao e inversao automatica: cada cor tem o
+  seu passo proprio medido contra a superficie escura.
+
+  Os valores escuros sao declarados duas vezes de proposito. A consulta de midia
+  cobre a preferencia do sistema operacional; o escopo data-tema cobre o botao
+  de tema, que precisa vencer nos dois sentidos.
+*/
+
+:root {
+  color-scheme: light;
+
+  /* Superficies e tinta */
+  --superficie: #fcfcfb;
+  --plano: #f9f9f7;
+  --tinta-forte: #0b0b0b;
+  --tinta: #52514e;
+  --tinta-fraca: #898781;
+  --linha-grade: #e1e0d9;
+  --eixo: #c3c2b7;
+  --borda: rgba(11, 11, 11, 0.1);
+  --sombra: 0 1px 2px rgba(11, 11, 11, 0.04), 0 8px 24px rgba(11, 11, 11, 0.04);
+
+  /* Serie 1. Unica serie usada: todos os graficos sao de serie unica, e o
+     comprimento da marca carrega a magnitude, nao a cor. */
+  --serie-1: #2a78d6;
+  --serie-1-lavagem: rgba(42, 120, 214, 0.1);
+  --serie-1-trilha: #cde2fb;
+
+  /* Serie 2. Entra so no grafico de halteres do sinal condicional, que compara
+     dois grupos. O par azul-laranja foi validado nos dois modos: separacao para
+     daltonismo 24,7 no claro e 26,8 no escuro, contra alvo de 8. */
+  --serie-2: #eb6834;
+
+  /* Estado. Nunca reaproveitado como cor de serie, e sempre com icone e
+     rotulo ao lado, porque a cor sozinha nao carrega significado. */
+  --bom: #0ca30c;
+  --atencao: #fab219;
+  --grave: #ec835a;
+  --critico: #d03b3b;
+  --texto-bom: #006300;
+
+  /* Ritmo */
+  --r1: 0.25rem;
+  --r2: 0.5rem;
+  --r3: 0.75rem;
+  --r4: 1rem;
+  --r5: 1.5rem;
+  --r6: 2rem;
+  --r7: 3rem;
+  --curva: 10px;
+  --curva-pequena: 6px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-tema="claro"]) {
+    color-scheme: dark;
+    --superficie: #1a1a19;
+    --plano: #0d0d0d;
+    --tinta-forte: #f0efec;
+    --tinta: #c3c2b7;
+    --tinta-fraca: #898781;
+    --linha-grade: #2c2c2a;
+    --eixo: #383835;
+    --borda: rgba(255, 255, 255, 0.1);
+    --sombra: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.3);
+    --serie-1: #3987e5;
+    --serie-1-lavagem: rgba(57, 135, 229, 0.12);
+    --serie-1-trilha: #184f95;
+    --serie-2: #d95926;
+    --bom: #0ca30c;
+    --atencao: #fab219;
+    --grave: #ec835a;
+    --critico: #d03b3b;
+    --texto-bom: #0ca30c;
+  }
+}
+
+:root[data-tema="escuro"] {
+  color-scheme: dark;
+  --superficie: #1a1a19;
+  --plano: #0d0d0d;
+  --tinta-forte: #f0efec;
+  --tinta: #c3c2b7;
+  --tinta-fraca: #898781;
+  --linha-grade: #2c2c2a;
+  --eixo: #383835;
+  --borda: rgba(255, 255, 255, 0.1);
+  --sombra: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.3);
+  --serie-1: #3987e5;
+  --serie-1-lavagem: rgba(57, 135, 229, 0.12);
+  --serie-1-trilha: #184f95;
+  --serie-2: #d95926;
+  --texto-bom: #0ca30c;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--plano);
+  color: var(--tinta-forte);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 15px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  line-height: 1.25;
+  letter-spacing: -0.012em;
+  font-weight: 600;
+}
+
+h1 {
+  font-size: 1.5rem;
+}
+
+h2 {
+  font-size: 1.125rem;
+}
+
+h3 {
+  font-size: 0.9375rem;
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--serie-1);
+}
+
+:focus-visible {
+  outline: 2px solid var(--serie-1);
+  outline-offset: 2px;
+  border-radius: var(--curva-pequena);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

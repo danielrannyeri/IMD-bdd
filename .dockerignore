@@ -1,0 +1,14 @@
+# O contexto de build e a raiz do projeto, porque dominio.py mora aqui. Sem
+# esta lista, o Docker enviaria o ambiente virtual, os node_modules e o
+# historico do git a cada build.
+.venv/
+__pycache__/
+*.pyc
+web/node_modules/
+web/dist/
+.git/
+.gitignore
+copias/
+pdfs/
+.env
+*.md

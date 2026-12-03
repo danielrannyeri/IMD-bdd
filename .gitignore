@@ -1,0 +1,23 @@
+# Ambiente
+.venv/
+__pycache__/
+*.pyc
+
+# Dados publicos nao entram no repositorio. A carga obtem tudo da fonte a cada
+# execucao, o que mantem o pacote pequeno e garante que ninguem trabalhe sobre
+# uma copia velha.
+*.csv
+
+# Segredos
+.env
+
+# Front
+node_modules/
+dist/
+
+# Copias de seguranca
+copias/
+
+# Entregas em PDF ficam fora do repositorio: sao artefatos de entrega,
+# nao codigo, e continuam na pasta local.
+pdfs/

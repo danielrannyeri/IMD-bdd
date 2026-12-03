@@ -1,0 +1,78 @@
+# Pilha completa, para rodar o sistema como ele vai para o ar.
+#
+#   cp .env.exemplo .env   e preencha
+#   docker compose -f docker-compose.prod.yml up -d --build
+#   docker compose -f docker-compose.prod.yml run --rm carga
+#
+# Tres pecas ficam no ar e uma nao. A carga sobe, roda e morre: e tarefa
+# agendada, nao servico perpetuo, e por isso esta num perfil a parte.
+#
+# O nome do projeto e explicito e diferente do de desenvolvimento. Sem ele os
+# dois arquivos compartilham projeto e servico db, e subir um destroi o
+# contêiner do outro.
+name: trilha-prod
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina no .env}
+      POSTGRES_DB: trilha
+      TRILHA_SENHA_READONLY: ${TRILHA_SENHA_READONLY:?defina no .env}
+      TRILHA_SENHA_APP: ${TRILHA_SENHA_APP:?defina no .env}
+    volumes:
+      # Rodam em ordem na primeira subida, com o volume vazio.
+      - ./db:/docker-entrypoint-initdb.d:ro
+      - trilha_dados:/var/lib/postgresql/data
+    # Sem portas publicadas: quem fala com o banco e a API, pela rede interna.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d trilha"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      TRILHA_DSN_RO: host=db port=5432 dbname=trilha user=trilha_readonly password=${TRILHA_SENHA_READONLY}
+      TRILHA_DSN_APP: host=db port=5432 dbname=trilha user=trilha_app password=${TRILHA_SENHA_APP}
+      TRILHA_SEGREDO_SESSAO: ${TRILHA_SEGREDO_SESSAO:?defina no .env}
+      TRILHA_ORIGENS_CORS: ${TRILHA_ORIGENS_CORS:-http://localhost:8080}
+      TRILHA_LLM_API_KEY: ${TRILHA_LLM_API_KEY:-}
+      TRILHA_LLM_BASE_URL: ${TRILHA_LLM_BASE_URL:-https://api.openai.com/v1}
+      TRILHA_LLM_MODEL: ${TRILHA_LLM_MODEL:-gpt-4o-mini}
+
+  web:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+      args:
+        # Vazio faz o front chamar a mesma origem, e o nginx leva /api ate a
+        # API pela rede interna. Para front em CDN, troque pela URL publica.
+        VITE_API_URL: ""
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "8080:80"
+
+  carga:
+    build:
+      context: .
+      dockerfile: etl/Dockerfile
+    profiles: ["carga"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      TRILHA_DSN: host=db port=5432 dbname=trilha user=trilha_app password=${TRILHA_SENHA_APP}
+
+volumes:
+  trilha_dados:

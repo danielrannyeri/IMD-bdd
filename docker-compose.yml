@@ -1,0 +1,20 @@
+# Apenas o banco, para desenvolver com a API e o front rodando no host.
+# A pilha completa em contêiner esta em docker-compose.prod.yml, que usa
+# nome de projeto proprio para nao colidir com este.
+services:
+  db:
+    image: postgres:17
+    container_name: trilha_db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: trilha
+    ports:
+      - "5432:5432"
+    volumes:
+      # Scripts rodam em ordem alfabetica na PRIMEIRA subida (volume vazio).
+      - ./db:/docker-entrypoint-initdb.d:ro
+      - trilha_data:/var/lib/postgresql/data
+
+volumes:
+  trilha_data:
