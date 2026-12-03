@@ -16,6 +16,7 @@ APROVACAO = dominio.lista(dominio.APROVACAO)
 RETENCAO = dominio.lista(dominio.RETENCAO)
 ENCERRAMENTO = dominio.lista(dominio.ENCERRAMENTO)
 OCUPA_VAGA = dominio.lista(dominio.OCUPA_VAGA)
+CLASSIFICADAS = dominio.lista(dominio.CLASSIFICADAS)
 
 # R13 aplicado a cada tabela que carrega ano e periodo.
 R13_CURSA = dominio.filtro_periodo_encerrado("x")
@@ -60,12 +61,30 @@ def janela_carregada():
 
 # F01 buscar_componente -----------------------------------------------------
 def buscar_componente(termo, limite=10):
+    """F01. Materia da ECT e do IMD primeiro, depois as de fora que entram por
+    equivalencia ou pre-requisito.
+
+    A ordenacao por origem nao e enfeite: quem digita "calculo" esta quase
+    sempre atras da materia do proprio curso, e a de fora so faz sentido como
+    alternativa. Ordenar so por nome embaralhava as duas.
+    """
     sql = """
-        SELECT codigo, nome, unidade_responsavel
-        FROM componente
-        WHERE f_unaccent(lower(nome)) LIKE '%%' || f_unaccent(lower(%(termo)s)) || '%%'
-           OR lower(codigo) LIKE '%%' || lower(%(termo)s) || '%%'
-        ORDER BY nome
+        SELECT c.codigo, c.nome, c.unidade_responsavel, c.origem_escopo,
+               (SELECT max(t.ano * 10 + t.periodo) FROM turma t
+                 WHERE t.codigo_componente = c.codigo) AS ultima_oferta
+        FROM componente c
+        WHERE f_unaccent(lower(c.nome)) LIKE '%%' || f_unaccent(lower(%(termo)s)) || '%%'
+           OR lower(c.codigo) LIKE '%%' || lower(%(termo)s) || '%%'
+        ORDER BY CASE c.origem_escopo
+                     WHEN 'NUCLEO' THEN 0 WHEN 'EQUIVALENTE' THEN 1 ELSE 2
+                 END,
+                 -- Oferta mais recente primeiro. O catalogo guarda codigo
+                 -- aposentado com o mesmo nome do vigente: ECT1402, ECT2412 e
+                 -- ECT3412 sao todos "MECANICA DOS SOLIDOS", e ordenar so por
+                 -- nome deixava o desativado em cima, que e o unico dos tres
+                 -- que o aluno nao pode cursar.
+                 ultima_oferta DESC NULLS LAST,
+                 c.nome
         LIMIT %(limite)s
     """
     return ler(sql, {"termo": termo, "limite": _limitar(limite, 1, 20, 10)})
@@ -73,8 +92,11 @@ def buscar_componente(termo, limite=10):
 
 def componente(codigo):
     linhas = ler(
-        "SELECT codigo, nome, carga_horaria, tipo, unidade_responsavel "
-        "FROM componente WHERE codigo = %(codigo)s",
+        "SELECT c.codigo, c.nome, c.carga_horaria, c.tipo, "
+        "c.unidade_responsavel, c.origem_escopo, "
+        "(SELECT max(t.ano * 10 + t.periodo) FROM turma t "
+        "  WHERE t.codigo_componente = c.codigo) AS ultima_oferta "
+        "FROM componente c WHERE c.codigo = %(codigo)s",
         {"codigo": codigo})
     return linhas[0] if linhas else None
 
@@ -150,7 +172,13 @@ def trilha_prerequisitos(codigo, sentido="EXIGE", profundidade=3):
             SELECT DISTINCT nivel, codigo, origem FROM trilha WHERE nivel > 0
         )
         SELECT n.nivel, n.codigo, n.origem, c.nome,
-               agregado.retidos, agregado.encerradas
+               agregado.retidos, agregado.encerradas,
+               -- Nulo aqui quer dizer que o componente nunca abriu turma na
+               -- janela, que e diferente de ter aberto e nao ter desfecho. O
+               -- grafo precisa separar os dois: um e codigo aposentado que so
+               -- sobrou na cadeia, o outro e materia viva sem nota publicada.
+               (SELECT max(t.ano * 10 + t.periodo) FROM turma t
+                 WHERE t.codigo_componente = n.codigo) AS ultima_oferta
         FROM nos n
         JOIN componente c ON c.codigo = n.codigo
         -- A retencao de cada no e o que torna a cadeia util de olhar: sem ela
@@ -484,3 +512,116 @@ def mais_citados(limite=10):
                ORDER BY citacoes DESC LIMIT %(limite)s""",
             {"limite": _limitar(limite, 1, config.TETO_LISTAGEM, 10)})
         return cursor.fetchall()
+
+
+# Por que esta materia nao tem numero ---------------------------------------
+def diagnostico_componente(codigo):
+    """Os tres contadores de que dominio.motivo_sem_dados precisa, e mais o
+    contorno da oferta.
+
+    Uma consulta so, com subconsultas correlacionadas, em vez de tres idas ao
+    banco: a tela chama isto junto com a taxa toda vez que abre uma materia, e
+    tres viagens para responder "por que esta vazio" custariam mais do que a
+    resposta vale.
+
+    nao_classificadas conta matricula cuja situacao nao esta em nenhum dos
+    grupos de R7. Nao e curiosidade: situacao nova na fonte nao entra em
+    indicador nenhum ate o grupo decidir onde ela cabe, e enquanto isso ela
+    some silenciosamente da conta. Exibir o numero e o que impede que o
+    silencio passe por exatidao.
+    """
+    sql = """
+        SELECT
+          (SELECT count(*) FROM turma t
+            WHERE t.codigo_componente = %(codigo)s) AS turmas,
+          (SELECT count(DISTINCT (t.ano, t.periodo)) FROM turma t
+            WHERE t.codigo_componente = %(codigo)s) AS periodos_com_turma,
+          (SELECT min(t.ano * 10 + t.periodo) FROM turma t
+            WHERE t.codigo_componente = %(codigo)s) AS primeiro,
+          (SELECT max(t.ano * 10 + t.periodo) FROM turma t
+            WHERE t.codigo_componente = %(codigo)s) AS ultimo,
+          (SELECT count(*) FROM cursa x
+            WHERE x.codigo_componente = %(codigo)s) AS matriculas,
+          (SELECT count(*) FROM cursa x
+            WHERE x.codigo_componente = %(codigo)s
+              AND x.situacao = ANY(%(encerramento)s)) AS encerradas,
+          (SELECT count(*) FROM cursa x
+            WHERE x.codigo_componente = %(codigo)s
+              AND NOT (x.situacao = ANY(%(classificadas)s))) AS nao_classificadas
+    """
+    return ler_um(sql, {"codigo": codigo,
+                        "encerramento": ENCERRAMENTO,
+                        "classificadas": CLASSIFICADAS})
+
+
+def situacoes_do_componente(codigo):
+    """Cada situacao publicada para a materia, com a contagem.
+
+    E a prestacao de contas da taxa: quem desconfiar do numero ve de que
+    situacoes ele saiu e quais ficaram de fora, sem precisar acreditar na
+    palavra da tela.
+    """
+    sql = """
+        SELECT x.situacao,
+               count(*) AS quantas,
+               x.situacao = ANY(%(aprovacao)s) AS conta_como_aprovacao,
+               x.situacao = ANY(%(retencao)s) AS conta_como_retencao,
+               NOT (x.situacao = ANY(%(classificadas)s)) AS fora_das_listas
+        FROM cursa x
+        WHERE x.codigo_componente = %(codigo)s
+        GROUP BY x.situacao
+        ORDER BY count(*) DESC
+    """
+    return ler(sql, {"codigo": codigo, "aprovacao": APROVACAO,
+                     "retencao": RETENCAO, "classificadas": CLASSIFICADAS})
+
+
+# Equivalencia --------------------------------------------------------------
+def equivalentes(codigo):
+    """Materias que a fonte declara intercambiaveis com esta.
+
+    Vem com a retencao de cada uma, porque a pergunta do aluno nao e apenas
+    por qual posso trocar, e sim se vale a pena trocar. Uma lista de codigos
+    sem numero nenhum nao ajuda a decidir.
+    """
+    sql = f"""
+        SELECT c.codigo, c.nome, c.unidade_responsavel, c.origem_escopo,
+               agregado.retidos, agregado.encerradas,
+               (SELECT max(t.ano * 10 + t.periodo) FROM turma t
+                 WHERE t.codigo_componente = c.codigo) AS ultima_oferta
+        FROM equivalencia e
+        JOIN componente c ON c.codigo = e.codigo_equivalente
+        LEFT JOIN LATERAL (
+            SELECT count(*) FILTER (WHERE x.situacao = ANY(%(retencao)s)) AS retidos,
+                   count(*) AS encerradas
+            FROM cursa x
+            WHERE x.codigo_componente = c.codigo
+              AND x.situacao = ANY(%(encerramento)s)
+              AND {R13_CURSA}
+        ) AS agregado ON true
+        WHERE e.codigo_componente = %(codigo)s
+        ORDER BY c.origem_escopo, c.codigo
+    """
+    return ler(sql, {"codigo": codigo, "retencao": RETENCAO,
+                     "encerramento": ENCERRAMENTO})
+
+
+# Cobertura da janela -------------------------------------------------------
+def periodos_carregados():
+    """Periodos com turma na base, com o tamanho de cada um.
+
+    A tela usa isto para mostrar a lacuna. O portal publica o recurso rotulado
+    "Turmas de 2024.1" com o conteudo de 2024.2, entao 2024.1 nao carrega, e um
+    grafico que pula de 2023.2 para 2024.2 sem dizer nada parece erro do
+    sistema quando e defeito da fonte.
+    """
+    sql = """
+        SELECT t.ano, t.periodo,
+               count(*) AS turmas,
+               (SELECT count(*) FROM cursa x
+                 WHERE x.ano = t.ano AND x.periodo = t.periodo) AS matriculas
+        FROM turma t
+        GROUP BY t.ano, t.periodo
+        ORDER BY t.ano, t.periodo
+    """
+    return ler(sql)

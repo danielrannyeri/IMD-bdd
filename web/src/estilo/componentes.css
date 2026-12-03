@@ -783,3 +783,317 @@ tbody tr.clicavel:hover {
   stroke: var(--eixo);
   stroke-width: 1.5;
 }
+
+/* ===========================================================================
+   Escopo, ausencia de dado e prestacao de contas.
+
+   Tres blocos acrescentados quando o sistema passou a cobrir a ECT e o IMD em
+   vez da UFRN inteira. Reusam as fichas de base.css: nenhuma cor nova entra
+   aqui, e o estado continua sendo dito por rotulo, nunca so por cor.
+   ======================================================================== */
+
+/* Selo de origem. Aparece ao lado do codigo, na busca e no titulo da materia.
+   Nucleo e o caso comum e por isso e o mais discreto: marcar o normal com
+   destaque faria o destaque perder o sentido. */
+.selo-origem {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px var(--r2);
+  border-radius: 999px;
+  border: 1px solid var(--borda);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  cursor: help;
+}
+
+.origem-nucleo {
+  color: var(--tinta-fraca);
+  background: var(--plano);
+}
+
+.origem-equivalente {
+  color: var(--serie-1);
+  background: var(--serie-1-lavagem);
+  border-color: color-mix(in srgb, var(--serie-1) 35%, var(--borda));
+}
+
+.origem-pre {
+  color: var(--grave);
+  background: color-mix(in srgb, var(--grave) 10%, var(--superficie));
+  border-color: color-mix(in srgb, var(--grave) 35%, var(--borda));
+}
+
+/* Ausencia de dado nao e erro nem vazio de busca: e a base dizendo a verdade
+   sobre a fonte. Tem aparencia propria, mais proxima de nota do que de alerta. */
+.estado-sem-dado {
+  background: var(--plano);
+  border-style: dashed;
+  color: var(--tinta);
+}
+
+.estado-sem-dado svg {
+  color: var(--tinta-fraca);
+}
+
+/* Os contadores que confirmam a frase. Em linha, porque sao quatro numeros
+   curtos e uma tabela para quatro numeros seria peso sem ganho. */
+.contagens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--r2) var(--r4);
+  margin-top: var(--r3);
+  font-size: 0.8125rem;
+  color: var(--tinta);
+}
+
+.contagens strong {
+  color: var(--tinta-forte);
+  font-variant-numeric: tabular-nums;
+}
+
+.nota-alerta {
+  color: var(--tinta);
+  border-left: 2px solid var(--atencao);
+  padding-left: var(--r3);
+}
+
+/* Prestacao de contas da taxa. Fechado por padrao: quem confia no numero nao
+   precisa ver a tabela, quem desconfia precisa poder conferir sem sair da tela. */
+.contas {
+  margin-top: var(--r4);
+  border-top: 1px solid var(--borda);
+  padding-top: var(--r3);
+}
+
+.contas summary {
+  cursor: pointer;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--tinta);
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: var(--r2);
+}
+
+.contas summary::-webkit-details-marker { display: none; }
+
+.contas summary::before {
+  content: "";
+  width: 0;
+  height: 0;
+  border-left: 5px solid currentColor;
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  transition: transform 0.15s ease;
+}
+
+.contas[open] summary::before { transform: rotate(90deg); }
+
+.contas summary:hover { color: var(--tinta-forte); }
+
+.tabela-contas {
+  width: 100%;
+  margin-top: var(--r3);
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+}
+
+.tabela-contas th,
+.tabela-contas td {
+  padding: var(--r2) var(--r3);
+  border-bottom: 1px solid var(--linha-grade);
+  text-align: left;
+}
+
+.tabela-contas th {
+  color: var(--tinta-fraca);
+  font-weight: 600;
+}
+
+.tabela-contas .numero {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* O papel da situacao no calculo. Rotulo escrito, e nao so cor: a diferenca
+   entre contar como aprovacao e nao contar muda o numero exibido. */
+.papel {
+  font-size: 0.75rem;
+  color: var(--tinta-fraca);
+}
+
+.papel-aprovacao { color: var(--texto-bom); font-weight: 600; }
+.papel-retencao { color: var(--critico); font-weight: 600; }
+.papel-fora { color: var(--grave); font-weight: 600; }
+
+/* Lacuna da janela, na lateral. Nao e alerta de erro: e a base declarando o
+   que a fonte nao entregou, e por isso usa atencao e nao critico. */
+.lacuna {
+  border-left: 2px solid var(--atencao);
+  padding-left: var(--r2);
+  cursor: help;
+}
+
+.lacuna strong {
+  color: var(--tinta);
+}
+
+/* ===========================================================================
+   Hierarquia e filtros.
+
+   O sistema tinha uma escala de peso so: todo cartao chegava com o mesmo
+   contorno, a mesma sombra e o mesmo espaco, de modo que a taxa de aprovacao
+   e a nota de rodape competiam pela atencao. Aqui a pagina ganha tres niveis
+   (cabecalho, cartao, bloco interno) e o filtro ativo passa a ficar a vista
+   mesmo depois de rolar.
+   ======================================================================== */
+
+/* 1. Cabecalho de tela. Barra de leitura mais curta e um filete que separa o
+      titulo do conteudo sem precisar de mais espaco vertical. */
+.cabecalho-tela {
+  padding-bottom: var(--r4);
+  border-bottom: 1px solid var(--borda);
+  margin-bottom: var(--r5);
+}
+
+.cabecalho-tela h1 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--r3);
+  line-height: 1.2;
+}
+
+/* 2. Cabeca do cartao. O titulo sustenta a coluna da esquerda e os controles
+      caem para a direita; em tela estreita eles passam a ocupar a linha
+      inteira em vez de espremer o titulo. */
+.cartao-cabeca {
+  padding-bottom: var(--r3);
+  border-bottom: 1px solid var(--linha-grade);
+}
+
+.cartao-cabeca h2 {
+  font-size: 1.0625rem;
+}
+
+/* 3. Bloco interno. h3 dentro de cartao agora le como subtitulo e nao como
+      outro titulo de secao. */
+.cartao h3 {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--tinta-forte);
+  letter-spacing: -0.005em;
+}
+
+/* Filtros. Ganham fundo proprio para serem lidos como controle e nao como
+   conteudo, e grudam no topo ao rolar: a tela de coordenacao e longa, e
+   conferir qual semestre esta selecionado exigia voltar ao topo. */
+.cartao-cabeca .controles {
+  margin-bottom: 0;
+  gap: var(--r3);
+  align-items: center;
+}
+
+.filtros {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--r3) var(--r4);
+  padding: var(--r3) var(--r4);
+  margin-bottom: var(--r4);
+  background: color-mix(in srgb, var(--plano) 92%, transparent);
+  backdrop-filter: blur(6px);
+  border: 1px solid var(--borda);
+  border-radius: var(--curva-pequena);
+}
+
+.filtros-rotulo {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--tinta-fraca);
+}
+
+/* Resumo do que esta selecionado agora. Fica ao lado dos controles, nao no
+   lugar deles: o controle diz o que da para mudar, o resumo diz o que vale. */
+.filtro-ativo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--r1);
+  padding: 2px var(--r2);
+  border-radius: 999px;
+  background: var(--serie-1-lavagem);
+  color: var(--serie-1);
+  border: 1px solid color-mix(in srgb, var(--serie-1) 30%, var(--borda));
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.filtro-ativo-neutro {
+  background: var(--plano);
+  color: var(--tinta);
+  border-color: var(--borda);
+}
+
+/* Em tela estreita o filtro grudado comeria metade da altura util. */
+@media (max-width: 900px) {
+  .filtros {
+    position: static;
+    backdrop-filter: none;
+  }
+}
+
+/* Linha de metrica. O numero ja e grande; o que faltava era ar entre o bloco
+   de metricas e o que vem depois dele. */
+.metricas + * {
+  margin-top: var(--r5);
+}
+
+/* Nó do grafo que leva a outra matéria.
+
+   O nó inteiro é o alvo do clique, e não um link dentro da dica: a dica
+   aparece no hover do nó e some quando o ponteiro sai dele, então o link lá
+   dentro era inalcançável. O cursor e o contorno no foco avisam que dá para
+   clicar, porque um <g> de SVG não tem aparência de link por si. */
+.grafo-clicavel {
+  cursor: pointer;
+}
+
+.grafo-clicavel:hover .grafo-no,
+.grafo-clicavel:focus-visible .grafo-no {
+  stroke: var(--serie-1);
+  stroke-width: 2;
+}
+
+.grafo-clicavel:focus {
+  outline: none;
+}
+
+.grafo-clicavel:focus-visible {
+  outline: 2px solid var(--serie-1);
+  outline-offset: 2px;
+}
+
+/* Botão que vive dentro de uma frase, e por isso se parece com um link em vez
+   de com um botão: ele muda o que a frase ao lado está dizendo. */
+.elo-nota {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--serie-1);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.elo-nota:hover {
+  text-decoration-thickness: 2px;
+}

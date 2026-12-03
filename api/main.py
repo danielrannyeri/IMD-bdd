@@ -17,8 +17,10 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+import dominio
+
 from . import config, consultas, db, nl2sql
-from .esquemas import Saude
+from .esquemas import Cobertura, CoberturaPeriodo, Saude
 from .rotas import componentes, cursos, perguntas
 
 
@@ -78,6 +80,37 @@ def saude():
         banco=db.estado(),
         janela=consultas.janela_carregada(),
         modelo_configurado=nl2sql.tem_chave(),
+    )
+
+
+NOTA_COBERTURA = (
+    "Cada carga substitui o período inteiro, então todo número vale para os "
+    "períodos listados aqui. Período ausente não foi carregado: o portal "
+    "publica o recurso rotulado Turmas de 2024.1 com o conteúdo de 2024.2, e a "
+    "carga recusa o arquivo em vez de gravar o período errado."
+)
+
+
+@app.get(f"{config.PREFIXO}/cobertura", response_model=Cobertura, tags=["servico"])
+def cobertura():
+    """O que a base tem, periodo a periodo, e o que falta.
+
+    Rota propria porque a resposta e a mesma para o sistema inteiro, e toda
+    tela que desenha serie temporal precisa dela para marcar a lacuna em vez
+    de ligar dois pontos por cima de um periodo que nao existe.
+    """
+    linhas = consultas.periodos_carregados()
+    return Cobertura(
+        periodos=[
+            CoberturaPeriodo(
+                rotulo=f"{linha['ano']}.{linha['periodo']}",
+                ano=linha["ano"], periodo=linha["periodo"],
+                turmas=linha["turmas"], matriculas=linha["matriculas"])
+            for linha in linhas
+        ],
+        ausentes=dominio.periodos_ausentes(
+            [(linha["ano"], linha["periodo"]) for linha in linhas]),
+        nota=NOTA_COBERTURA,
     )
 
 

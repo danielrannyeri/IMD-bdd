@@ -15,7 +15,9 @@ from . import config
 
 _leitura = ConnectionPool(
     config.DSN_LEITURA, min_size=1, max_size=8, open=False,
-    kwargs={"row_factory": dict_row}, name="trilha_readonly")
+    kwargs={"row_factory": dict_row,
+            "options": f"-c statement_timeout={config.TEMPO_LIMITE_LEITURA_MS}"},
+    name="trilha_readonly")
 
 _aplicacao = ConnectionPool(
     config.DSN_APLICACAO, min_size=1, max_size=4, open=False,

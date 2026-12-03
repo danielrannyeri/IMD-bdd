@@ -37,8 +37,8 @@ export function SinalPreparo({ itens }: { itens: PreRequisito[] }) {
   if (comSinal.length === 0 && semAmostra.length === 0) {
     return (
       <Vazio>
-        Nenhum discente cursou um destes pre-requisitos antes de encarar este
-        componente na janela carregada, entao nao ha o que comparar.
+        Nenhum discente cursou um destes pré-requisitos antes de encarar este
+        componente na janela carregada, então não há o que comparar.
       </Vazio>
     );
   }
@@ -52,11 +52,11 @@ export function SinalPreparo({ itens }: { itens: PreRequisito[] }) {
       <div className="halteres-legenda">
         <span className="halteres-chave">
           <span className="halteres-ponto halteres-ponto-1" />
-          nota media de quem depois passou
+          nota média de quem depois passou
         </span>
         <span className="halteres-chave">
           <span className="halteres-ponto halteres-ponto-2" />
-          nota media de quem depois ficou retido
+          nota média de quem depois ficou retido
         </span>
       </div>
 

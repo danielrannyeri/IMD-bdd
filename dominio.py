@@ -24,6 +24,11 @@ RETENCAO = frozenset({
     "REPROVADO POR NOTA",
     "REPROVADO POR NOTA E FALTA",
     "TRANCADO",
+    # Reprovacao por frequencia no periodo inteiro, nao na disciplina. A carga
+    # de 03/12/2026 encontrou 122 so em 2019.1, todas fora do escopo da ECT e
+    # do IMD, mas o desfecho e reprovacao e precisa estar na lista antes de
+    # aparecer dentro do escopo, nao depois.
+    "REPROVADO EM TODO PERÍODO LETIVO",
 })
 
 # Denominador da taxa. Como TRANCADO entra aqui, o complemento da aprovacao se
@@ -38,6 +43,23 @@ NAO_EFETIVADA = frozenset({
     "EXCLUIDA",
     "MATRICULADO",
     "EM ESPERA",
+    # Os dois abaixo foram encontrados na base carregada, em 03/12/2026, fora
+    # de qualquer grupo: 153 DISPENSADO e 52 AGUARDANDO DEFERIMENTO. Sao
+    # poucos, e e justamente por isso que passavam despercebidos.
+    #
+    # DISPENSADO nao e aprovacao: o aluno foi dispensado por aproveitamento e
+    # nao cursou, entao nao ha desempenho a medir. Conta-lo como aprovado
+    # inflaria a taxa com quem nunca sentou na cadeira.
+    "DISPENSADO",
+    # AGUARDANDO DEFERIMENTO e solicitacao pendente, irma de INDEFERIDO.
+    "AGUARDANDO DEFERIMENTO",
+    # O aluno saiu da turma por movimentacao administrativa, nao por
+    # desempenho: TRANSFERIDO mudou de turma ou de curso, INCORPORADO teve a
+    # turma fundida em outra. Nos dois casos o desfecho real e contado na
+    # turma de destino, e conta-los aqui seria contar a mesma matricula duas
+    # vezes.
+    "TRANSFERIDO",
+    "INCORPORADO",
 })
 
 CLASSIFICADAS = ENCERRAMENTO | NAO_EFETIVADA
@@ -48,6 +70,27 @@ CLASSIFICADAS = ENCERRAMENTO | NAO_EFETIVADA
 # Sem esta distincao o F05 contava solicitacao como matricula e chegava a 83
 # matriculados numa turma de capacidade 72.
 OCUPA_VAGA = ENCERRAMENTO | {"MATRICULADO"}
+
+# Turma que a fonte publica mas que nao aconteceu.
+#
+# O conjunto Turmas traz quatro situacoes: CONSOLIDADA (79.382), EXCLUIDA
+# (5.984), INTERROMPIDA (179) e ABERTA (93), medidas na base de 03/12/2026.
+#
+# EXCLUIDA e turma desfeita, e nao deve entrar em nada: ela ainda carregava
+# 27.801 matriculas, das quais 4.889 com situacao de encerramento, somando
+# 366 reprovacoes a indicadores de turmas que nao existiram. O filtro e
+# aplicado na carga, entao essas linhas nao chegam ao banco.
+#
+# INTERROMPIDA e ABERTA ficam. Interrompida aconteceu e parou no meio, aberta
+# esta em curso: as duas sao oferta real, e o desfecho que elas produzem e
+# desfecho de verdade.
+TURMA_NAO_REALIZADA = frozenset({"EXCLUIDA"})
+
+
+def turma_aconteceu(situacao):
+    """False para turma que a fonte publica mas que foi desfeita."""
+    return normalizar_unidade(situacao) not in TURMA_NAO_REALIZADA
+
 
 # R13. O periodo em andamento entra na oferta e na concorrencia por vaga, que
 # sao dados do presente, e fica fora de todo indicador de desempenho, porque o
@@ -74,6 +117,54 @@ MINIMO_AMOSTRA = 30
 DIFERENCA_MINIMA_SINAL = 0.5
 
 CODIGO_COMPONENTE = re.compile(r"[A-Z]{2,4}\d{3,4}")
+
+
+# Escopo de unidades --------------------------------------------------------
+# O sistema cobre a ECT e o IMD, e nao a UFRN inteira. O recorte mora aqui, e
+# nao em etl/config.py, porque carga e consulta precisam da mesma definicao:
+# a carga decide o que gravar e a API decide o que mostrar, e divergir entre os
+# dois significaria uma busca que oferece componente que a base nao tem.
+#
+# A comparacao e por nome normalizado, sem acento e em maiusculas, porque a
+# fonte nao e consistente: publica "ESCOLA DE CIENCIAS E TECNOLOGIA" com acento
+# e "INSTITUTO METROPOLE DIGITAL" sem.
+UNIDADES_NUCLEO = frozenset({
+    "ESCOLA DE CIENCIAS E TECNOLOGIA",
+    "INSTITUTO METROPOLE DIGITAL",
+    # Cinco componentes BCT saem com esta unidade em vez da ECT. Sao do mesmo
+    # curso; deixar de fora abriria buraco no curriculo do Bacharelado em
+    # Ciencias e Tecnologia sem nenhuma razao de dominio.
+    "COORDENACAO DO CURSO DE CIENCIAS E TECNOLOGIA",
+})
+
+# Como o componente entrou na base. A coluna existe para a tela poder dizer ao
+# aluno de onde vem cada materia, em vez de misturar tudo numa lista so.
+#
+#   NUCLEO       unidade responsavel e a ECT ou o IMD
+#   EQUIVALENTE  de outra unidade, citado como equivalente de um do nucleo
+#   PRE_REQUISITO  de outra unidade, exigido por um do nucleo
+#
+# Equivalente e pre-requisito entram porque o aluno precisa deles para decidir:
+# um diz por qual materia ele pode trocar a do nucleo, o outro diz o que
+# precisa cursar antes. Sem eles a trilha termina no ar toda vez que a cadeia
+# sai da unidade, que e o caso comum no BTI, cujo curriculo passa pelo DIMAp.
+NUCLEO = "NUCLEO"
+EQUIVALENTE = "EQUIVALENTE"
+PRE_REQUISITO = "PRE_REQUISITO"
+ORIGENS = (NUCLEO, EQUIVALENTE, PRE_REQUISITO)
+
+
+def normalizar_unidade(texto):
+    """Maiusculas sem acento, para comparar nome de unidade com a fonte."""
+    import unicodedata
+    sem_acento = unicodedata.normalize("NFKD", (texto or "").strip())
+    sem_acento = "".join(c for c in sem_acento if not unicodedata.combining(c))
+    return " ".join(sem_acento.upper().split())
+
+
+def e_do_nucleo(unidade):
+    """True quando a unidade responsavel e a ECT ou o IMD."""
+    return normalizar_unidade(unidade) in UNIDADES_NUCLEO
 
 
 def lista(conjunto):
@@ -131,6 +222,80 @@ def ler_sinal(n_retidos, media_retidos, n_aprovados, media_aprovados):
     if diferenca >= DIFERENCA_MINIMA_SINAL:
         return "antecipa", diferenca
     return "nao_antecipa", diferenca
+
+
+# Motivo da ausencia de dado ------------------------------------------------
+# Uma materia pode aparecer sem numero por cinco razoes diferentes, e elas
+# pedem respostas diferentes do aluno. Ate aqui a tela mostrava um vazio igual
+# para todas, o que fazia o sistema parecer quebrado quando na verdade estava
+# dizendo a verdade sobre a fonte.
+SEM_TURMA = "SEM_TURMA"
+TURMA_SEM_MATRICULA = "TURMA_SEM_MATRICULA"
+SEM_DESFECHO = "SEM_DESFECHO"
+AMOSTRA_INSUFICIENTE = "AMOSTRA_INSUFICIENTE"
+COMPLETO = "COMPLETO"
+
+EXPLICACAO = {
+    SEM_TURMA:
+        "Esta matéria não abriu nenhuma turma na janela carregada. Ela consta "
+        "do catálogo e pode estar no currículo, mas não foi ofertada, então "
+        "não existe reprovação a contar.",
+    TURMA_SEM_MATRICULA:
+        "A matéria abriu turma na janela, mas nenhuma matrícula foi publicada "
+        "para essas turmas. Costuma ser turma cancelada antes do início.",
+    SEM_DESFECHO:
+        "Há matrícula, mas nenhuma com situação final. São solicitações "
+        "indeferidas, canceladas ou ainda em andamento, que ocupam vaga e não "
+        "produzem aprovação nem reprovação.",
+    AMOSTRA_INSUFICIENTE:
+        f"Menos de {MINIMO_AMOSTRA} matrículas encerradas. Os números "
+        "absolutos valem; a porcentagem fica de fora porque com tão poucos "
+        "casos um aluno a mais move a taxa vários pontos.",
+    COMPLETO: "",
+}
+
+
+def motivo_sem_dados(turmas, matriculas, encerradas):
+    """Por que esta materia nao tem indicador, em uma palavra.
+
+    A ordem das perguntas e a ordem causal: sem turma nao ha matricula, sem
+    matricula nao ha desfecho, sem desfecho nao ha taxa. Responder pela
+    primeira que falha e o que torna a frase util, porque aponta o elo que
+    quebrou e nao o ultimo sintoma.
+    """
+    if not turmas:
+        return SEM_TURMA
+    if not matriculas:
+        return TURMA_SEM_MATRICULA
+    if not encerradas:
+        return SEM_DESFECHO
+    if encerradas < MINIMO_AMOSTRA:
+        return AMOSTRA_INSUFICIENTE
+    return COMPLETO
+
+
+def periodos_ausentes(carregados):
+    """Periodos regulares que faltam entre o primeiro e o ultimo carregado.
+
+    carregados e uma lista de pares (ano, periodo). So os periodos 1 e 2
+    entram na conta: 2020.5 e 2020.6 sao especiais, previstos em R3, e nunca
+    estao faltando por nao existirem.
+
+    Serve para a tela poder declarar a lacuna. Hoje falta 2024.1, porque o
+    portal publica o recurso com esse rotulo contendo os dados de 2024.2, e um
+    grafico que pula de 2023.2 para 2024.2 sem explicacao parece defeito do
+    sistema quando e defeito da fonte.
+    """
+    regulares = sorted({(ano, p) for ano, p in carregados if p in (1, 2)})
+    if not regulares:
+        return []
+    atual, ultimo = regulares[0], regulares[-1]
+    presentes, faltando = set(regulares), []
+    while atual <= ultimo:
+        if atual not in presentes:
+            faltando.append(f"{atual[0]}.{atual[1]}")
+        atual = (atual[0], 2) if atual[1] == 1 else (atual[0] + 1, 1)
+    return faltando
 
 
 def filtro_periodo_encerrado(tabela=None):

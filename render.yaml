@@ -1,0 +1,65 @@
+# Blueprint do Render: descreve a implantacao inteira num arquivo, para que
+# subir de novo seja ler este arquivo e nao repetir cliques. Importa aqui
+# porque o Postgres gratuito do Render expira em 30 dias, e recriar e rotina.
+#
+#   painel do Render -> New -> Blueprint -> aponte para este repositorio
+#
+# Uma peca fica de fora de proposito: a carga. Ela nao e servico perpetuo, e
+# cron job no Render e plano pago. Rode pelo GitHub Actions
+# (.github/workflows/carga.yml) ou da sua maquina, como esta em IMPLANTACAO.md.
+
+databases:
+  - name: trilha-db
+    databaseName: trilha
+    user: trilha_admin
+    plan: free
+    postgresMajorVersion: "17"
+
+services:
+  - type: web
+    name: trilha
+    runtime: docker
+    plan: free
+    dockerfilePath: ./deploy/Dockerfile
+    # A raiz, porque dominio.py mora la e entra na imagem.
+    dockerContext: .
+    healthCheckPath: /api/v1/saude
+    envVars:
+      # A connection string do dono do banco. Serve para aplicar o esquema na
+      # partida e para montar as duas de baixo; a API nao consulta com ela.
+      - key: TRILHA_DSN_ADMIN
+        fromDatabase:
+          name: trilha-db
+          property: connectionString
+
+      # Senhas dos dois papeis. O Render gera uma vez e guarda; a partida do
+      # contêiner usa o mesmo valor no ALTER ROLE e no DSN, entao os dois
+      # lados nunca saem de sincronia.
+      - key: TRILHA_SENHA_READONLY
+        generateValue: true
+      - key: TRILHA_SENHA_APP
+        generateValue: true
+
+      # Assina o cookie de sessao. Se mudar, toda sessao cai.
+      - key: TRILHA_SEGREDO_SESSAO
+        generateValue: true
+
+      # No ar ha TLS, entao o cookie pode exigir HTTPS. Em desenvolvimento
+      # fica desligado, senao o navegador nunca o devolveria em localhost.
+      - key: TRILHA_COOKIE_SEGURO
+        value: "1"
+
+      # Vazio de proposito: front e API saem do mesmo endereco, e CORS so
+      # existe para outra origem. Nenhuma e permitida.
+      - key: TRILHA_ORIGENS_CORS
+        value: ""
+
+      # Sem chave, a tela Perguntar explica que o modelo nao esta configurado
+      # e o resto do sistema segue inteiro. sync: false mantem a chave fora
+      # do repositorio: ela e digitada no painel.
+      - key: TRILHA_LLM_API_KEY
+        sync: false
+      - key: TRILHA_LLM_BASE_URL
+        sync: false
+      - key: TRILHA_LLM_MODEL
+        sync: false

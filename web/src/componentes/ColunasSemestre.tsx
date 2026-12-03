@@ -29,7 +29,7 @@ export function ColunasSemestre({ itens }: { itens: Semestre[] }) {
   if (itens.length === 0) {
     return (
       <Vazio>
-        Nenhum componente deste curriculo tem semestre sugerido e matricula
+        Nenhum componente deste currículo tem semestre sugerido e matrícula
         encerrada na janela escolhida.
       </Vazio>
     );
@@ -50,7 +50,7 @@ export function ColunasSemestre({ itens }: { itens: Semestre[] }) {
         <div className="alternador" role="group" aria-label="Forma de ver os dados">
           <button type="button" aria-pressed={visao === "grafico"}
                   onClick={() => setVisao("grafico")}>
-            Grafico
+            Gráfico
           </button>
           <button type="button" aria-pressed={visao === "tabela"}
                   onClick={() => setVisao("tabela")}>
@@ -68,7 +68,7 @@ export function ColunasSemestre({ itens }: { itens: Semestre[] }) {
                 <th className="numero">Componentes</th>
                 <th className="numero">Retidos</th>
                 <th className="numero">Encerradas</th>
-                <th className="numero">Retencao</th>
+                <th className="numero">Retenção</th>
                 <th>Amostra</th>
               </tr>
             </thead>
@@ -149,7 +149,7 @@ export function ColunasSemestre({ itens }: { itens: Semestre[] }) {
                   x2={MARGEM.esquerda + util.largura} y2={base} />
             <text className="grafico-tinta" x={MARGEM.esquerda + util.largura / 2}
                   y={ALTURA - 8} textAnchor="middle">
-              semestre sugerido no curriculo
+              semestre sugerido no currículo
             </text>
           </svg>
 

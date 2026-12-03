@@ -38,8 +38,8 @@ export function GraficoPeriodos({ serie }: { serie: AprovacaoSerie }) {
   if (linhas.length === 0) {
     return (
       <Vazio>
-        Nenhuma matricula encerrada nos periodos escolhidos. Aumente a janela de
-        periodos para alcancar semestres com oferta.
+        Nenhuma matrícula encerrada nos períodos escolhidos. Aumente a janela de
+        períodos para alcançar semestres com oferta.
       </Vazio>
     );
   }
@@ -83,7 +83,7 @@ export function GraficoPeriodos({ serie }: { serie: AprovacaoSerie }) {
         <div className="alternador" role="group" aria-label="Forma de ver os dados">
           <button type="button" aria-pressed={visao === "grafico"}
                   onClick={() => setVisao("grafico")}>
-            Grafico
+            Gráfico
           </button>
           <button type="button" aria-pressed={visao === "tabela"}
                   onClick={() => setVisao("tabela")}>
@@ -196,9 +196,9 @@ export function GraficoPeriodos({ serie }: { serie: AprovacaoSerie }) {
 
       {algumFragil ? (
         <p className="nota" style={{ marginTop: "var(--r3)" }}>
-          Periodos marcados com amostra insuficiente aparecem na tabela. Abaixo de
-          30 matriculas encerradas a porcentagem e fragil e nao deve ser comparada
-          com a de um periodo cheio.
+          Períodos marcados com amostra insuficiente aparecem na tabela. Abaixo de
+          30 matrículas encerradas a porcentagem é frágil e não deve ser comparada
+          com a de um período cheio.
         </p>
       ) : null}
     </>
@@ -211,10 +211,10 @@ function Tabela({ pontos }: { pontos: Ponto[] }) {
       <table>
         <thead>
           <tr>
-            <th>Periodo</th>
+            <th>Período</th>
             <th className="numero">Aprovados</th>
             <th className="numero">Encerradas</th>
-            <th className="numero">Aprovacao</th>
+            <th className="numero">Aprovação</th>
             <th>Amostra</th>
           </tr>
         </thead>

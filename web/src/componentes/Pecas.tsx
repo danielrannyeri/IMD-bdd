@@ -61,7 +61,7 @@ export function Metrica({
  */
 export function Medidor({ razao }: { razao: number | null }) {
   if (razao === null) {
-    return <span className="nota">capacidade nao declarada</span>;
+    return <span className="nota">capacidade não declarada</span>;
   }
   const largura = Math.min(100, razao * 100);
   const classe =

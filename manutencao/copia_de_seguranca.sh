@@ -6,8 +6,13 @@
 # guardam o uso da ferramenta, e e so disso que se faz copia. Elas sao
 # pequenas, entao a copia e rapida e cabe em qualquer lugar.
 #
-#   ./db/copia_de_seguranca.sh                 grava em ./copias
-#   ./db/copia_de_seguranca.sh /outro/caminho
+#   ./manutencao/copia_de_seguranca.sh                 grava em ./copias
+#   ./manutencao/copia_de_seguranca.sh /outro/caminho
+#
+# Fica em manutencao/ e nao em db/ porque db/ e montado inteiro em
+# /docker-entrypoint-initdb.d, e o Postgres executa todo .sh de la na primeira
+# subida. Este script chama docker compose, que nao existe dentro do conteiner:
+# rodava na inicializacao, falhava com set -e e derrubava a criacao do banco.
 #
 # Restaurar e um comando so, e pode rodar quantas vezes quiser:
 #

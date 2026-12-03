@@ -2,6 +2,11 @@
 etl/carregar.py
 Carga dos dados publicos da UFRN para o banco do Trilha.
 
+Escopo: Escola de Ciencias e Tecnologia e Instituto Metropole Digital, mais os
+componentes de outras unidades que o aluno dessas duas precisa enxergar, que
+sao os equivalentes e os pre-requisitos. O recorte esta em dominio.py e e
+aplicado em base.montar_escopo.
+
 Janela inteira, que e o padrao:
     python etl\\carregar.py
 
@@ -68,19 +73,22 @@ def main():
 
     with conectar() as conexao:
         if argumentos.pular_base:
-            mapa_componente = base.ler_componentes()[2]
+            # O catalogo e relido mesmo sem regravar: o mapa de id_componente
+            # para codigo nao esta no banco, e sem ele nenhuma turma resolve.
+            catalogo, mapa_componente, _ = base.ler_catalogo()
+            escopo = base.montar_escopo(catalogo)
             with conexao.cursor() as cursor:
                 cursor.execute("SELECT id_curso FROM curso")
                 cursos = {linha[0] for linha in cursor.fetchall()}
         else:
             cursos = base.carregar_cursos(conexao)
-            mapa_componente = base.carregar_componentes(conexao)
+            mapa_componente, escopo = base.carregar_componentes(conexao)
             base.carregar_curriculo(conexao, cursos, mapa_componente)
 
         for ano, numero in periodos:
             try:
                 carga_periodo.carregar(
-                    conexao, ano, numero, cursos, mapa_componente)
+                    conexao, ano, numero, cursos, mapa_componente, escopo)
             except portal.FonteIndisponivel as erro:
                 portal.aviso(f"{ano}.{numero}: {erro}")
 

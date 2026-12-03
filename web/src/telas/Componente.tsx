@@ -6,6 +6,9 @@ import {
   type Aprovacao,
   type AprovacaoSerie,
   type ComponenteDetalhe,
+  type Diagnostico,
+  type Equivalencias,
+  type Equivalente,
   type Preparo,
   type Trilha,
 } from "../api/cliente";
@@ -15,17 +18,28 @@ import { GraficoPeriodos } from "../componentes/GraficoPeriodos";
 import { GrafoTrilha } from "../componentes/GrafoTrilha";
 import { Campo, Cartao, Metrica, Tabela } from "../componentes/Pecas";
 import { SeloAmostra } from "../componentes/SeloAmostra";
+import { SeloOrigem } from "../componentes/SeloOrigem";
+import { explicarOrigem } from "../origem";
+import { ContasDaTaxa, SemDados, SituacoesForaDaConta } from "../componentes/SemDados";
 import { SinalPreparo } from "../componentes/SinalPreparo";
 import { useConsulta } from "../ganchos/useConsulta";
 
 /*
-  A tela do aluno, com tres blocos: a taxa de aprovacao, a trilha de
-  pre-requisitos e o alerta de preparo. Chama F02, F04 e F14.
+  A tela do aluno. Chama F02, F04, F14, a equivalencia e o diagnostico.
+
+  A ordem dos blocos segue a ordem das perguntas que o aluno faz: esta materia
+  tem dado? quanto reprova? posso trocar por outra? o que ela trava? como me
+  preparo? O diagnostico vem primeiro de proposito: quando a resposta e "nao
+  ha dado", saber disso de cara evita ler tres cartoes vazios ate concluir.
 */
 export function Componente() {
   const { codigo = "" } = useParams();
   const [porPeriodo, setPorPeriodo] = useState(false);
   const [periodos, setPeriodos] = useState(5);
+  // Equivalencia para codigo aposentado continua sendo equivalencia de
+  // verdade, e some da tela por padrao porque o aluno nao pode cursar o que
+  // nao abre turma. Fica a um clique, nao apagada.
+  const [verAposentadas, setVerAposentadas] = useState(false);
   const [sentido, setSentido] = useState<"EXIGE" | "DESTRAVA">("DESTRAVA");
   const [profundidade, setProfundidade] = useState(3);
   const [visaoTrilha, setVisaoTrilha] = useState<"grafo" | "tabela">("grafo");
@@ -35,12 +49,28 @@ export function Componente() {
     [codigo],
   );
 
+  const diagnostico = useConsulta<Diagnostico>(
+    () =>
+      api.GET("/api/v1/componentes/{codigo}/diagnostico", {
+        params: { path: { codigo } },
+      }),
+    [codigo],
+  );
+
   const aprovacao = useConsulta<Aprovacao | AprovacaoSerie>(
     () =>
       api.GET("/api/v1/componentes/{codigo}/aprovacao", {
         params: { path: { codigo }, query: { por_periodo: porPeriodo, periodos } },
       }),
     [codigo, porPeriodo, periodos],
+  );
+
+  const equivalentes = useConsulta<Equivalencias>(
+    () =>
+      api.GET("/api/v1/componentes/{codigo}/equivalentes", {
+        params: { path: { codigo } },
+      }),
+    [codigo],
   );
 
   const trilha = useConsulta<Trilha>(
@@ -57,6 +87,10 @@ export function Componente() {
     [codigo],
   );
 
+  const semDado =
+    diagnostico.fase === "pronto" && diagnostico.dados.motivo !== "COMPLETO";
+  const nota = diagnostico.fase === "pronto" ? diagnostico.dados : null;
+
   return (
     <>
       <header className="cabecalho-tela">
@@ -67,34 +101,57 @@ export function Componente() {
           {detalhe.fase === "pronto"
             ? `${detalhe.dados.codigo} · ${detalhe.dados.nome}`
             : codigo}
+          {detalhe.fase === "pronto" ? (
+            <>
+              {" "}
+              <SeloOrigem origem={detalhe.dados.origem_escopo} />
+            </>
+          ) : null}
         </h1>
         {detalhe.fase === "pronto" ? (
-          <p>
-            {detalhe.dados.unidade_responsavel ?? "unidade nao informada"} ·{" "}
-            {detalhe.dados.carga_horaria ?? "?"} horas ·{" "}
-            {detalhe.dados.tipo ?? "tipo nao informado"}
-          </p>
+          <>
+            <p>
+              {detalhe.dados.unidade_responsavel ?? "unidade não informada"} ·{" "}
+              {detalhe.dados.carga_horaria ?? "?"} horas ·{" "}
+              {detalhe.dados.tipo ?? "tipo não informado"}
+            </p>
+            {detalhe.dados.origem_escopo !== "NUCLEO" ? (
+              <p className="nota">
+                {explicarOrigem(
+                  detalhe.dados.origem_escopo,
+                  detalhe.dados.unidade_responsavel ?? null,
+                )}
+              </p>
+            ) : null}
+          </>
         ) : null}
         <Desfecho estado={detalhe} />
       </header>
 
+      {/* Diagnostico ----------------------------------------------------- */}
+      {semDado && nota ? (
+        <Cartao titulo="Por que esta matéria aparece sem número">
+          <SemDados diagnostico={nota} />
+        </Cartao>
+      ) : null}
+
       {/* F02 ------------------------------------------------------------- */}
       <Cartao
-        titulo="Taxa de aprovacao"
+        titulo="Taxa de aprovação"
         funcao="F02"
         acao={
           <div className="controles" style={{ margin: 0 }}>
-            <div className="alternador" role="group" aria-label="Agregacao">
+            <div className="alternador" role="group" aria-label="Agregação">
               <button type="button" aria-pressed={!porPeriodo}
                       onClick={() => setPorPeriodo(false)}>
                 Total
               </button>
               <button type="button" aria-pressed={porPeriodo}
                       onClick={() => setPorPeriodo(true)}>
-                Por periodo
+                Por período
               </button>
             </div>
-            <Campo rotulo={`Periodos encerrados: ${periodos}`}>
+            <Campo rotulo={`Períodos encerrados: ${periodos}`}>
               <input type="range" min={1} max={15} value={periodos}
                      onChange={(e) => setPeriodos(Number(e.target.value))} />
             </Campo>
@@ -106,14 +163,78 @@ export function Componente() {
           porPeriodo ? (
             <GraficoPeriodos serie={aprovacao.dados as AprovacaoSerie} />
           ) : (
-            <TotalAprovacao dados={aprovacao.dados as Aprovacao} />
+            <TotalAprovacao dados={aprovacao.dados as Aprovacao}
+                            motivo={nota?.motivo} />
           )
+        ) : null}
+
+        {nota ? (
+          <>
+            <SituacoesForaDaConta diagnostico={nota} />
+            <ContasDaTaxa
+              diagnostico={nota}
+              taxa={
+                aprovacao.fase === "pronto" && !porPeriodo
+                  ? (aprovacao.dados as Aprovacao)
+                  : null
+              }
+            />
+          </>
         ) : null}
       </Cartao>
 
+      {/* Equivalencia ---------------------------------------------------- */}
+      {equivalentes.fase === "pronto" && equivalentes.dados.itens.length > 0 ? (
+        <Cartao
+          titulo="Por qual matéria dá para trocar"
+          nota={equivalentes.dados.nota}
+        >
+          <p className="nota" style={{ marginBottom: "var(--r3)" }}>
+            A fonte declara estas matérias intercambiáveis com{" "}
+            <span className="codigo">{codigo}</span>. A retenção de cada uma vem
+            junto, porque a pergunta não é só por qual dá para trocar, e sim se
+            a troca vale a pena.
+          </p>
+          <Tabela
+            colunas={[
+              { chave: "codigo", titulo: "Código" },
+              { chave: "nome", titulo: "Nome" },
+              { chave: "origem", titulo: "Origem" },
+              { chave: "ret", titulo: "Retenção", numero: true },
+              { chave: "enc", titulo: "Encerradas", numero: true },
+              { chave: "oferta", titulo: "Última oferta" },
+            ]}
+          >
+            {ordenarEquivalentes(equivalentes.dados.itens, verAposentadas)
+              .map((item) => (
+              <tr key={item.codigo}>
+                <td className="codigo">
+                  <Link to={`/componente/${item.codigo}`}>{item.codigo}</Link>
+                </td>
+                <td>{item.nome}</td>
+                <td><SeloOrigem origem={item.origem_escopo} /></td>
+                <td className="numero">
+                  {item.taxa_retencao === null ? "—" : `${item.taxa_retencao}%`}
+                  {item.amostra_insuficiente ? (
+                    <> <SeloAmostra fragil /></>
+                  ) : null}
+                </td>
+                <td className="numero">{item.encerradas.toLocaleString("pt-BR")}</td>
+                <td>{item.ultima_oferta ?? "nunca ofertada"}</td>
+              </tr>
+            ))}
+          </Tabela>
+          <AvisoAposentadas
+            itens={equivalentes.dados.itens}
+            mostrando={verAposentadas}
+            alternar={() => setVerAposentadas((valor) => !valor)}
+          />
+        </Cartao>
+      ) : null}
+
       {/* F04 ------------------------------------------------------------- */}
       <Cartao
-        titulo="Trilha de pre-requisitos"
+        titulo="Trilha de pré-requisitos"
         funcao="F04"
         acao={
           <div className="controles" style={{ margin: 0 }}>
@@ -154,8 +275,8 @@ export function Componente() {
           trilha.dados.itens.length === 0 ? (
             <Vazio>
               {sentido === "EXIGE"
-                ? "Este componente nao exige pre-requisito na expressao publicada pela fonte."
-                : "Nenhum componente depende deste na expressao publicada pela fonte."}
+                ? "Esta matéria não exige pré-requisito na expressão publicada pela fonte."
+                : "Nenhuma matéria depende desta na expressão publicada pela fonte."}
             </Vazio>
           ) : (
             <>
@@ -167,11 +288,11 @@ export function Componente() {
               ) : (
                 <Tabela
                   colunas={[
-                    { chave: "nivel", titulo: "Nivel", numero: true },
-                    { chave: "codigo", titulo: "Codigo" },
+                    { chave: "nivel", titulo: "Nível", numero: true },
+                    { chave: "codigo", titulo: "Código" },
                     { chave: "nome", titulo: "Nome" },
                     { chave: "veio", titulo: "Veio de" },
-                    { chave: "ret", titulo: "Retencao", numero: true },
+                    { chave: "ret", titulo: "Retenção", numero: true },
                   ]}
                 >
                   {trilha.dados.itens.map((item) => (
@@ -208,25 +329,86 @@ export function Componente() {
   );
 }
 
-function TotalAprovacao({ dados }: { dados: Aprovacao }) {
+/**
+ * Equivalentes uteis primeiro, aposentados por ultimo e so quando pedidos.
+ *
+ * "Util" aqui e a materia que ainda abre turma: a lista existe para o aluno
+ * decidir por qual trocar, e nao da para trocar por codigo que nao e ofertado
+ * ha anos. Entre as que abrem, a oferta mais recente vem primeiro.
+ */
+function ordenarEquivalentes(itens: Equivalente[], incluirAposentadas: boolean) {
+  const periodo = (valor: string | null | undefined) =>
+    valor ? Number(valor.replace(".", "")) : -1;
+  const vivas = itens.filter((item) => item.ultima_oferta != null);
+  const aposentadas = itens.filter((item) => item.ultima_oferta == null);
+  // Se nenhuma abre turma, esconder tudo deixaria um cartao vazio dizendo que
+  // ha equivalentes. Nesse caso elas aparecem, e o aviso explica.
+  const mostrar = incluirAposentadas || vivas.length === 0
+    ? [...vivas, ...aposentadas]
+    : vivas;
+  return [...mostrar].sort((a, b) => {
+    const diferenca = periodo(b.ultima_oferta) - periodo(a.ultima_oferta);
+    return diferenca !== 0 ? diferenca : a.codigo.localeCompare(b.codigo);
+  });
+}
+
+function AvisoAposentadas({
+  itens, mostrando, alternar,
+}: {
+  itens: Equivalente[];
+  mostrando: boolean;
+  alternar: () => void;
+}) {
+  const aposentadas = itens.filter((item) => item.ultima_oferta == null).length;
+  if (aposentadas === 0) return null;
+  const todasAposentadas = aposentadas === itens.length;
+  return (
+    <p className="nota" style={{ marginTop: "var(--r3)" }}>
+      {todasAposentadas ? (
+        <>
+          Nenhuma destas abre turma na janela carregada: a equivalência consta
+          do catálogo, mas não há oferta recente por onde trocar.
+        </>
+      ) : (
+        <>
+          {mostrando
+            ? `Mostrando também ${aposentadas} que não abrem turma na janela carregada. `
+            : `${aposentadas} ${aposentadas === 1
+                ? "equivalente não abre turma" : "equivalentes não abrem turma"}` +
+              " na janela carregada e ficou de fora da lista. "}
+          <button type="button" className="elo-nota" onClick={alternar}>
+            {mostrando ? "mostrar só as ofertadas" : "mostrar mesmo assim"}
+          </button>
+        </>
+      )}
+    </p>
+  );
+}
+
+function TotalAprovacao(
+  { dados, motivo }: { dados: Aprovacao; motivo?: Diagnostico["motivo"] },
+) {
   return (
     <>
       <div className="metricas">
         <Metrica
-          rotulo="Aprovacao"
+          rotulo="Aprovação"
           valor={
             dados.taxa_aprovacao === null ? "sem dados" : `${dados.taxa_aprovacao}%`
           }
-          pe={dados.janela ? `janela ${dados.janela.de} a ${dados.janela.ate}` : undefined}
+          /* A taxa sai dos ultimos N periodos encerrados, nao da janela
+             inteira. O rotulo dizia "janela de..ate", e atribuia o numero a
+             um intervalo que nao foi o usado. */
+          pe={`últimos ${dados.periodos} períodos encerrados`}
         />
         <Metrica rotulo="Aprovados" valor={dados.aprovados.toLocaleString("pt-BR")} />
         <Metrica
-          rotulo="Matriculas encerradas"
+          rotulo="Matrículas encerradas"
           valor={dados.encerradas.toLocaleString("pt-BR")}
-          pe={`ultimos ${dados.periodos} periodos`}
+          pe={`últimos ${dados.periodos} períodos`}
         />
         <Metrica
-          rotulo="Retencao"
+          rotulo="Retenção"
           valor={dados.taxa_retencao === null ? "sem dados" : `${dados.taxa_retencao}%`}
           pe="trancamento entra na conta"
         />
@@ -235,17 +417,36 @@ function TotalAprovacao({ dados }: { dados: Aprovacao }) {
       {dados.encerradas === 0 ? (
         <div style={{ marginTop: "var(--r4)" }}>
           <Vazio>
-            Nenhuma matricula encerrada nos ultimos {dados.periodos} periodos.
-            Aumente a janela para alcancar semestres com oferta.
+            {/* Mandar aumentar a janela so ajuda quando existe semestre com
+                oferta para alcancar. Numa materia que nunca abriu turma, o
+                conselho e falso: o controle vai ate o fim e o numero continua
+                zero. O diagnostico ja sabe qual dos casos e este. */}
+            {motivo === "SEM_TURMA" ? (
+              <>
+                Esta matéria nunca abriu turma na janela carregada, então não há
+                matrícula para contar em nenhum recorte. Aumentar a janela não
+                muda este número.
+              </>
+            ) : motivo === "TURMA_SEM_MATRICULA" ? (
+              <>
+                As turmas desta matéria não têm matrícula publicada na fonte,
+                então não há desfecho para contar.
+              </>
+            ) : (
+              <>
+                Nenhuma matrícula encerrada nos últimos {dados.periodos}{" "}
+                períodos. Aumente a janela para alcançar semestres com oferta.
+              </>
+            )}
           </Vazio>
         </div>
       ) : dados.amostra_insuficiente ? (
         <div style={{ marginTop: "var(--r4)" }}>
           {/* R14 na tela, nao apenas no JSON. */}
           <Aviso titulo="Amostra insuficiente">
-            Menos de 30 matriculas encerradas neste recorte. Os numeros absolutos
-            valem; a porcentagem e fragil e nao deve ser comparada com a de um
-            componente que tem milhares de matriculas.
+            Menos de 30 matrículas encerradas neste recorte. Os números absolutos
+            valem; a porcentagem é frágil e não deve ser comparada com a de uma
+            matéria que tem milhares de matrículas.
           </Aviso>
         </div>
       ) : null}
@@ -267,21 +468,21 @@ function BlocoPreparo({ dados }: { dados: Preparo }) {
     <>
       <div className="metricas" style={{ marginBottom: "var(--r5)" }}>
         <Metrica
-          rotulo="Retencao deste componente"
+          rotulo="Retenção desta matéria"
           valor={
             dados.taxa_retencao === null ? "sem dados" : `${dados.taxa_retencao}%`
           }
           pe={
             `${dados.encerradas.toLocaleString("pt-BR")} encerradas na janela ` +
-            "inteira, e nao nos ultimos periodos do bloco acima"
+            "inteira, e não nos últimos períodos do bloco acima"
           }
         />
       </div>
 
       {dados.pre_requisitos.length === 0 ? (
         <Vazio>
-          Este componente nao tem pre-requisito cadastrado, entao nao ha com o que
-          cruzar a retencao.
+          Esta matéria não tem pré-requisito cadastrado, então não há com o que
+          cruzar a retenção.
         </Vazio>
       ) : (
         <>
@@ -292,27 +493,27 @@ function BlocoPreparo({ dados }: { dados: Preparo }) {
             Como chegou quem passou e quem ficou retido
           </h3>
           <p className="nota" style={{ marginBottom: "var(--r4)" }}>
-            Nota media no pre-requisito antes de encarar este componente, pela
+            Nota média no pré-requisito antes de encarar esta matéria, pela
             primeira tentativa de cada discente, comparando os dois desfechos.
           </p>
           <SinalPreparo itens={dados.pre_requisitos} />
 
           <h3 style={{ marginTop: "var(--r6)", marginBottom: "var(--r3)" }}>
-            Retencao de cada pre-requisito direto
+            Retenção de cada pré-requisito direto
           </h3>
           <p className="nota" style={{ marginBottom: "var(--r3)" }}>
-            Sinal mais fraco: diz que o pre-requisito reprova muito, nao que ele
-            explique a reprovacao aqui.
+            Sinal mais fraco: diz que o pré-requisito reprova muito, não que ele
+            explique a reprovação aqui.
           </p>
           <BarrasRanqueadas itens={itens} />
           <div style={{ marginTop: "var(--r4)" }}>
             <Tabela
               colunas={[
-                { chave: "codigo", titulo: "Codigo" },
+                { chave: "codigo", titulo: "Código" },
                 { chave: "nome", titulo: "Nome" },
                 { chave: "retidos", titulo: "Retidos", numero: true },
                 { chave: "encerradas", titulo: "Encerradas", numero: true },
-                { chave: "taxa", titulo: "Retencao", numero: true },
+                { chave: "taxa", titulo: "Retenção", numero: true },
                 { chave: "amostra", titulo: "Amostra" },
               ]}
             >

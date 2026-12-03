@@ -25,6 +25,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cobertura": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cobertura
+         * @description O que a base tem, periodo a periodo, e o que falta.
+         *
+         *     Rota propria porque a resposta e a mesma para o sistema inteiro, e toda
+         *     tela que desenha serie temporal precisa dela para marcar a lacuna em vez
+         *     de ligar dois pontos por cima de um periodo que nao existe.
+         */
+        get: operations["cobertura_api_v1_cobertura_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/componentes": {
         parameters: {
             query?: never;
@@ -75,6 +99,50 @@ export interface paths {
          * @description F02. Aplica R6, R7, R13 e R14.
          */
         get: operations["aprovacao_api_v1_componentes__codigo__aprovacao_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/componentes/{codigo}/diagnostico": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Diagnostico
+         * @description Por que esta materia aparece sem numero.
+         *
+         *     Rota propria, e nao um campo em cada resposta, porque a pergunta e sobre a
+         *     materia e nao sobre um indicador: a mesma resposta explica o vazio na taxa,
+         *     na trilha e no perfil.
+         */
+        get: operations["diagnostico_api_v1_componentes__codigo__diagnostico_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/componentes/{codigo}/equivalentes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Equivalentes
+         * @description Por qual materia esta pode ser trocada, e se a troca vale a pena.
+         */
+        get: operations["equivalentes_api_v1_componentes__codigo__equivalentes_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -377,6 +445,37 @@ export interface components {
              */
             avaliacao: "UTIL" | "INUTIL" | "ERRADA";
         };
+        /**
+         * Cobertura
+         * @description O que a base realmente tem, periodo a periodo, e o que falta.
+         *
+         *     Existe para que nenhum grafico com buraco precise ser defendido na
+         *     conversa: a lacuna aparece declarada, com o motivo.
+         */
+        Cobertura: {
+            /** Periodos */
+            periodos: components["schemas"]["CoberturaPeriodo"][];
+            /** Ausentes */
+            ausentes: string[];
+            /** Nota */
+            nota: string;
+        };
+        /** CoberturaPeriodo */
+        CoberturaPeriodo: {
+            /**
+             * Rotulo
+             * @example 2025.2
+             */
+            rotulo: string;
+            /** Ano */
+            ano: number;
+            /** Periodo */
+            periodo: number;
+            /** Turmas */
+            turmas: number;
+            /** Matriculas */
+            matriculas: number;
+        };
         /** Componente */
         Componente: {
             /** Codigo */
@@ -385,6 +484,14 @@ export interface components {
             nome: string;
             /** Unidade Responsavel */
             unidade_responsavel?: string | null;
+            /**
+             * Origem Escopo
+             * @default NUCLEO
+             * @enum {string}
+             */
+            origem_escopo: "NUCLEO" | "EQUIVALENTE" | "PRE_REQUISITO";
+            /** Ultima Oferta */
+            ultima_oferta?: string | null;
         };
         /** ComponenteDetalhe */
         ComponenteDetalhe: {
@@ -394,6 +501,14 @@ export interface components {
             nome: string;
             /** Unidade Responsavel */
             unidade_responsavel?: string | null;
+            /**
+             * Origem Escopo
+             * @default NUCLEO
+             * @enum {string}
+             */
+            origem_escopo: "NUCLEO" | "EQUIVALENTE" | "PRE_REQUISITO";
+            /** Ultima Oferta */
+            ultima_oferta?: string | null;
             /** Carga Horaria */
             carga_horaria?: number | null;
             /** Tipo */
@@ -405,6 +520,79 @@ export interface components {
             id_curso: number;
             /** Nome */
             nome: string;
+        };
+        /**
+         * Diagnostico
+         * @description Por que uma materia aparece sem numero.
+         *
+         *     Vai junto da taxa, e nao no lugar dela: quando ha dado, motivo e COMPLETO
+         *     e a tela ignora este bloco. O campo nunca some da resposta, pelo mesmo
+         *     motivo de amostra_insuficiente.
+         */
+        Diagnostico: {
+            /**
+             * Motivo
+             * @enum {string}
+             */
+            motivo: "SEM_TURMA" | "TURMA_SEM_MATRICULA" | "SEM_DESFECHO" | "AMOSTRA_INSUFICIENTE" | "COMPLETO";
+            /** Explicacao */
+            explicacao: string;
+            /** Turmas */
+            turmas: number;
+            /** Periodos Com Turma */
+            periodos_com_turma: number;
+            /** Matriculas */
+            matriculas: number;
+            /** Encerradas */
+            encerradas: number;
+            /** Nao Classificadas */
+            nao_classificadas: number;
+            /** Primeira Oferta */
+            primeira_oferta?: string | null;
+            /** Ultima Oferta */
+            ultima_oferta?: string | null;
+            /**
+             * Situacoes
+             * @default []
+             */
+            situacoes: components["schemas"]["SituacaoContagem"][];
+        };
+        /** Equivalencias */
+        Equivalencias: {
+            /** Codigo */
+            codigo: string;
+            /** Nota */
+            nota: string;
+            /** Itens */
+            itens: components["schemas"]["Equivalente"][];
+        };
+        /**
+         * Equivalente
+         * @description Materia pela qual esta pode ser trocada, com o numero que permite
+         *     decidir se a troca vale a pena.
+         */
+        Equivalente: {
+            /** Codigo */
+            codigo: string;
+            /** Nome */
+            nome: string;
+            /** Unidade Responsavel */
+            unidade_responsavel?: string | null;
+            /**
+             * Origem Escopo
+             * @enum {string}
+             */
+            origem_escopo: "NUCLEO" | "EQUIVALENTE" | "PRE_REQUISITO";
+            /** Retidos */
+            retidos: number;
+            /** Encerradas */
+            encerradas: number;
+            /** Taxa Retencao */
+            taxa_retencao: number | null;
+            /** Amostra Insuficiente */
+            amostra_insuficiente: boolean;
+            /** Ultima Oferta */
+            ultima_oferta?: string | null;
         };
         /** Erro */
         Erro: {
@@ -480,6 +668,11 @@ export interface components {
              * @default true
              */
             amostra_insuficiente: boolean;
+            /**
+             * Ultima Oferta
+             * @description ultimo periodo com turma; nulo quer dizer que nunca abriu turma na janela carregada
+             */
+            ultima_oferta?: string | null;
         };
         /** Janela */
         Janela: {
@@ -678,6 +871,22 @@ export interface components {
              */
             retidos_sem_nota_no_pre: number;
         };
+        /**
+         * SituacaoContagem
+         * @description Prestacao de contas da taxa: de que situacoes ela saiu.
+         */
+        SituacaoContagem: {
+            /** Situacao */
+            situacao: string;
+            /** Quantas */
+            quantas: number;
+            /** Conta Como Aprovacao */
+            conta_como_aprovacao: boolean;
+            /** Conta Como Retencao */
+            conta_como_retencao: boolean;
+            /** Fora Das Listas */
+            fora_das_listas: boolean;
+        };
         /** Trilha */
         Trilha: {
             /** Codigo */
@@ -750,6 +959,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Saude"];
+                };
+            };
+        };
+    };
+    cobertura_api_v1_cobertura_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cobertura"];
                 };
             };
         };
@@ -840,6 +1069,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Aprovacao"] | components["schemas"]["AprovacaoSerie"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    diagnostico_api_v1_componentes__codigo__diagnostico_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                codigo: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Diagnostico"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    equivalentes_api_v1_componentes__codigo__equivalentes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                codigo: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Equivalencias"];
                 };
             };
             /** @description Validation Error */

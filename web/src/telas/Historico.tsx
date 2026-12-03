@@ -26,11 +26,11 @@ export function Historico() {
   return (
     <>
       <header className="cabecalho-tela">
-        <h1>Historico</h1>
+        <h1>Histórico</h1>
         <p>
-          Toda pergunta e registrada antes de executar, com o desfecho, inclusive
-          quando a execucao falha. A distribuicao desses desfechos e o que diz se
-          a traducao feita pelo modelo esta piorando.
+          Toda pergunta é registrada antes de executar, com o desfecho, inclusive
+          quando a execução falha. A distribuição desses desfechos é o que diz se
+          a tradução feita pelo modelo está piorando.
         </p>
       </header>
 
@@ -49,7 +49,7 @@ export function Historico() {
                 { chave: "quando", titulo: "Quando" },
                 { chave: "pergunta", titulo: "Pergunta" },
                 { chave: "status", titulo: "Desfecho" },
-                { chave: "avaliacao", titulo: "Avaliacao" },
+                { chave: "avaliacao", titulo: "Avaliação" },
               ]}
             >
               {minhas.dados.map((item) => (
@@ -94,7 +94,7 @@ export function Historico() {
           ) : (
             <Tabela
               colunas={[
-                { chave: "codigo", titulo: "Codigo" },
+                { chave: "codigo", titulo: "Código" },
                 { chave: "nome", titulo: "Nome" },
                 { chave: "citacoes", titulo: "Citacoes", numero: true },
                 { chave: "pct", titulo: "Sem erro", numero: true },

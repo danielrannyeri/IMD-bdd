@@ -102,7 +102,7 @@ export function Desfecho<T>({ estado }: { estado: Estado<T> }) {
       <div className="estado estado-rede" role="alert">
         <IconeRede />
         <span>
-          <span className="estado-titulo">A API nao respondeu</span>
+          <span className="estado-titulo">A API não respondeu</span>
           <span className="estado-corpo">{estado.mensagem}</span>
         </span>
       </div>

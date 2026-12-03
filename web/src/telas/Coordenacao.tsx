@@ -20,9 +20,9 @@ import { useConsulta } from "../ganchos/useConsulta";
 /* F03, F05, F06 e F07. A visao de diagnostico da coordenacao. */
 
 const ABAS = [
-  { chave: "gargalos", rotulo: "Gargalos do curriculo", funcao: "F03" },
-  { chave: "concorrencia", rotulo: "Concorrencia por vaga", funcao: "F05" },
-  { chave: "sem-oferta", rotulo: "Componentes sem oferta", funcao: "F06" },
+  { chave: "gargalos", rotulo: "Gargalos do currículo", funcao: "F03" },
+  { chave: "concorrencia", rotulo: "Concorrência por vaga", funcao: "F05" },
+  { chave: "sem-oferta", rotulo: "Matérias sem oferta", funcao: "F06" },
   { chave: "perfil", rotulo: "Desempenho por perfil", funcao: "F07" },
 ] as const;
 
@@ -35,16 +35,16 @@ export function Coordenacao() {
   return (
     <>
       <header className="cabecalho-tela">
-        <h1>Visao da coordenacao</h1>
+        <h1>Visão da coordenação</h1>
         <p>
-          Quatro diagnosticos sobre a estrutura curricular. O seletor lista
-          apenas cursos com curriculo carregado: o portal publica 473 estruturas
+          Quatro diagnósticos sobre a estrutura curricular. O seletor lista
+          apenas cursos com currículo carregado: o portal publica 473 estruturas
           curriculares contra 1.760 referenciadas, e os demais devolveriam tela
           vazia sem explicar por que.
         </p>
       </header>
 
-      <div className="alternador" role="tablist" aria-label="Diagnosticos"
+      <div className="alternador" role="tablist" aria-label="Diagnósticos"
            style={{ marginBottom: "var(--r5)" }}>
         {ABAS.map((item) => (
           <button key={item.chave} type="button" role="tab"
@@ -60,7 +60,7 @@ export function Coordenacao() {
       {cursos.fase === "pronto" ? (
         cursos.dados.length === 0 ? (
           <Vazio>
-            Nenhum curso com curriculo carregado. Rode a carga com{" "}
+            Nenhum curso com currículo carregado. Rode a carga com{" "}
             <code>python etl\carregar.py</code>.
           </Vazio>
         ) : (
@@ -145,14 +145,14 @@ function AbaGargalos({ cursos }: { cursos: Curso[] }) {
       : [];
 
   return (
-    <Cartao titulo="Gargalos do curriculo" funcao="F03">
+    <Cartao titulo="Gargalos do currículo" funcao="F03">
       <div className="controles">
         <SeletorCurso cursos={cursos} valor={idCurso} onChange={setIdCurso} />
         <Campo rotulo="Semestre (0 = todos)">
           <input type="number" min={0} max={12} value={semestre} style={{ width: 86 }}
                  onChange={(e) => setSemestre(Number(e.target.value))} />
         </Campo>
-        <Campo rotulo={`Periodos: ${periodos}`}>
+        <Campo rotulo={`Períodos: ${periodos}`}>
           <input type="range" min={1} max={15} value={periodos}
                  onChange={(e) => setPeriodos(Number(e.target.value))} />
         </Campo>
@@ -163,17 +163,36 @@ function AbaGargalos({ cursos }: { cursos: Curso[] }) {
         <label className="caixa-marcar">
           <input type="checkbox" checked={obrigatorios}
                  onChange={(e) => setObrigatorios(e.target.checked)} />
-          Somente obrigatorios
+          Somente obrigatórios
         </label>
+      </div>
+
+      {/* O que esta valendo agora. A tela e longa e o controle sai de vista ao
+          rolar; sem este resumo era preciso voltar ao topo para lembrar se o
+          numero na frente era de cinco periodos ou de quinze. */}
+      <div className="filtros">
+        <span className="filtros-rotulo">Vale para</span>
+        <span className="filtro-ativo">
+          {semestre === 0 ? "todos os semestres" : `semestre ${semestre}`}
+        </span>
+        <span className="filtro-ativo">
+          {periodos} {periodos === 1 ? "período" : "períodos"}
+        </span>
+        <span className="filtro-ativo-neutro filtro-ativo">
+          {obrigatorios ? "só obrigatórias" : "obrigatórias e optativas"}
+        </span>
+        <span className="filtro-ativo-neutro filtro-ativo">
+          até {limite} {limite === 1 ? "linha" : "linhas"}
+        </span>
       </div>
 
       {/* Onde o curso trava, antes de qual materia trava. */}
       <h3 style={{ marginBottom: "var(--r2)" }}>
-        Onde o curriculo trava
+        Onde o currículo trava
       </h3>
       <p className="nota" style={{ marginBottom: "var(--r3)" }}>
-        Retencao somada dos componentes de cada semestre sugerido. Responde onde
-        a reprovacao se acumula na estrutura, nao qual materia a causa.
+        Retenção somada dos componentes de cada semestre sugerido. Responde onde
+        a reprovação se acumula na estrutura, não qual matéria a causa.
       </p>
       <Desfecho estado={semestres} />
       {semestres.fase === "pronto" ? (
@@ -181,7 +200,7 @@ function AbaGargalos({ cursos }: { cursos: Curso[] }) {
       ) : null}
 
       <h3 style={{ marginTop: "var(--r6)", marginBottom: "var(--r3)" }}>
-        Componentes com maior retencao
+        Componentes com maior retenção
       </h3>
 
       <Desfecho estado={estado} />
@@ -189,8 +208,8 @@ function AbaGargalos({ cursos }: { cursos: Curso[] }) {
       {estado.fase === "pronto" ? (
         estado.dados.length === 0 ? (
           <Vazio>
-            Nenhum componente deste recorte tem matricula encerrada na janela
-            escolhida. Aumente os periodos ou tire o filtro de semestre.
+            Nenhum componente deste recorte tem matrícula encerrada na janela
+            escolhida. Aumente os períodos ou tire o filtro de semestre.
           </Vazio>
         ) : (
           <>
@@ -198,7 +217,7 @@ function AbaGargalos({ cursos }: { cursos: Curso[] }) {
             <div style={{ marginTop: "var(--r5)" }}>
               <Tabela
                 colunas={[
-                  { chave: "codigo", titulo: "Codigo" },
+                  { chave: "codigo", titulo: "Código" },
                   { chave: "nome", titulo: "Nome" },
                   { chave: "sem", titulo: "Semestre", numero: true },
                   { chave: "retidos", titulo: "Retidos", numero: true },
@@ -225,8 +244,8 @@ function AbaGargalos({ cursos }: { cursos: Curso[] }) {
               </Tabela>
             </div>
             <p className="nota" style={{ marginTop: "var(--r3)" }}>
-              A coluna e taxa de retencao, nao de reprovacao: trancamento entra no
-              encerramento, entao o complemento da aprovacao se chama retencao.
+              A coluna é taxa de retenção, não de reprovação: trancamento entra no
+              encerramento, então o complemento da aprovação se chama retenção.
             </p>
           </>
         )
@@ -260,7 +279,7 @@ function AbaConcorrencia() {
           <input type="number" min={2019} max={2025} value={ano} style={{ width: 96 }}
                  onChange={(e) => setAno(Number(e.target.value))} />
         </Campo>
-        <Campo rotulo="Periodo">
+        <Campo rotulo="Período">
           <input type="number" min={1} max={6} value={periodo} style={{ width: 86 }}
                  onChange={(e) => setPeriodo(Number(e.target.value))} />
         </Campo>
@@ -281,8 +300,8 @@ function AbaConcorrencia() {
                 { chave: "cap", titulo: "Capacidade", numero: true },
                 { chave: "mat", titulo: "Matriculados", numero: true },
                 { chave: "razao", titulo: "Por vaga" },
-                { chave: "situacao", titulo: "Situacao" },
-                { chave: "horarios", titulo: "Horarios" },
+                { chave: "situacao", titulo: "Situação" },
+                { chave: "horarios", titulo: "Horários" },
               ]}
             >
               {estado.dados.map((turma) => (
@@ -299,9 +318,9 @@ function AbaConcorrencia() {
               ))}
             </Tabela>
             <p className="nota" style={{ marginTop: "var(--r3)" }}>
-              Matriculados conta quem ocupa vaga. Solicitacao indeferida, cancelada
-              ou excluida nao ocupa, e por isso nao entra aqui. E a unica funcao que
-              aceita o periodo em andamento, porque mede o presente.
+              Matriculados conta quem ocupa vaga. Solicitação indeferida, cancelada
+              ou excluída não ocupa, e por isso não entra aqui. É a única função que
+              aceita o período em andamento, porque mede o presente.
             </p>
           </>
         )
@@ -335,14 +354,14 @@ function AbaSemOferta({ cursos }: { cursos: Curso[] }) {
           <input type="number" min={2019} max={2025} value={ano} style={{ width: 96 }}
                  onChange={(e) => setAno(Number(e.target.value))} />
         </Campo>
-        <Campo rotulo="Periodo">
+        <Campo rotulo="Período">
           <input type="number" min={1} max={6} value={periodo} style={{ width: 86 }}
                  onChange={(e) => setPeriodo(Number(e.target.value))} />
         </Campo>
         <label className="caixa-marcar">
           <input type="checkbox" checked={obrigatorios}
                  onChange={(e) => setObrigatorios(e.target.checked)} />
-          Somente obrigatorios
+          Somente obrigatórios
         </label>
       </div>
 
@@ -358,7 +377,7 @@ function AbaSemOferta({ cursos }: { cursos: Curso[] }) {
           <>
             <Tabela
               colunas={[
-                { chave: "codigo", titulo: "Codigo" },
+                { chave: "codigo", titulo: "Código" },
                 { chave: "nome", titulo: "Nome" },
                 { chave: "sem", titulo: "Semestre sugerido", numero: true },
               ]}
@@ -374,7 +393,7 @@ function AbaSemOferta({ cursos }: { cursos: Curso[] }) {
               ))}
             </Tabela>
             <p className="nota" style={{ marginTop: "var(--r3)" }}>
-              E a unica funcao que procura ausencia em vez de presenca.
+              E a única função que procura ausencia em vez de presenca.
             </p>
           </>
         )
@@ -405,15 +424,15 @@ function AbaPerfil() {
       </div>
 
       <p className="nota" style={{ marginBottom: "var(--r3)" }}>
-        Separa se o problema e do componente ou de um publico especifico, o que
-        importa em componente de servico que recebe aluno de dezenas de cursos.
+        Separa se o problema é da matéria ou de um público específico, o que
+        importa em matéria de serviço que recebe aluno de dezenas de cursos.
       </p>
 
       <Desfecho estado={estado} />
 
       {estado.fase === "pronto" ? (
         estado.dados.cursos.length === 0 ? (
-          <Vazio>Sem matricula encerrada para este componente na janela carregada.</Vazio>
+          <Vazio>Sem matrícula encerrada para este componente na janela carregada.</Vazio>
         ) : (
           <>
             <Tabela
@@ -421,7 +440,7 @@ function AbaPerfil() {
                 { chave: "curso", titulo: "Curso de origem" },
                 { chave: "aprov", titulo: "Aprovados", numero: true },
                 { chave: "enc", titulo: "Encerradas", numero: true },
-                { chave: "taxa", titulo: "Aprovacao", numero: true },
+                { chave: "taxa", titulo: "Aprovação", numero: true },
                 { chave: "amostra", titulo: "Amostra" },
               ]}
             >

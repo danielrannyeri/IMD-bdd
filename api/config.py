@@ -35,10 +35,23 @@ SEGREDO_SESSAO = os.environ.get("TRILHA_SEGREDO_SESSAO")
 COOKIE_SESSAO = "trilha_sessao"
 DIAS_SESSAO = 30
 
+# Marca o cookie de sessao como "secure", e o navegador passa a so devolve-lo
+# em HTTPS. Fica desligado por padrao porque desenvolvimento e http://localhost,
+# onde o cookie marcado assim nunca voltaria. Ligue no ar, onde ha TLS.
+COOKIE_SEGURO = os.environ.get("TRILHA_COOKIE_SEGURO", "0").strip().lower() in {
+    "1", "true", "sim", "on", "yes"}
+
 LLM_CHAVE = os.environ.get("TRILHA_LLM_API_KEY")
 LLM_URL = os.environ.get("TRILHA_LLM_BASE_URL", "https://api.openai.com/v1")
 LLM_MODELO = os.environ.get("TRILHA_LLM_MODEL", "gpt-4o-mini")
 LLM_TEMPO_LIMITE = 60
+
+# Tempo limite da conexao de leitura, em milissegundos. O mesmo valor esta em
+# 03_roles.sql, no papel. Repetido aqui de proposito: provedor que nao da
+# CREATEROLE impede o ALTER ROLE, e a regra nao pode depender disso. Vai na
+# propria conexao, nao por SET, porque o reservatorio desfaz transacao ao
+# devolver a conexao e um SET se perderia.
+TEMPO_LIMITE_LEITURA_MS = 5000
 
 # Teto de linhas de toda listagem, e tambem do resultado do SQL gerado.
 TETO_LISTAGEM = 100

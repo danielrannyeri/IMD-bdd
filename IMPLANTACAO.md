@@ -54,7 +54,7 @@ Para semear um ambiente a partir do outro, sem esperar a carga inteira:
 Isso copia apenas os dados públicos. `consulta` e `referencia` ficam de fora de
 propósito: o uso de um ambiente não é o uso do outro.
 
-## As duas formas de servir o front
+## As três formas de servir o front
 
 **Mesma origem, que é o padrão deste compose.** O nginx serve os arquivos
 estáticos e encaminha `/api` para a API. O cookie de sessão funciona sem
@@ -76,18 +76,122 @@ Curinga não é aceito pela API. Ela guarda credencial de banco e chave de
 modelo, e `allow_credentials` com curinga deixaria qualquer página usar o
 cookie de quem estiver autenticado.
 
+**Tudo num contêiner só**, que é o caminho de plano gratuito. Mesma origem,
+mas sem compose: nginx e uvicorn dentro da mesma imagem. Ver *Implantar no
+Render* abaixo.
+
 ## Onde hospedar
 
 | Peça | Requisito que não é negociável |
 |---|---|
-| Banco | Postgres gerenciado **que permita criar papéis próprios**. A separação entre leitura e escrita é parte do desenho, não detalhe de instalação |
+| Banco | Postgres gerenciado. Criar papéis próprios é o desejável, não o indispensável: veja a ressalva sobre `CREATEROLE` abaixo |
 | API | Qualquer plataforma que rode contêiner |
-| Front | Qualquer hospedagem de estático |
-| Carga | Agendador que rode um contêiner até o fim |
+| Front | Qualquer hospedagem de estático, ou o mesmo contêiner da API |
+| Carga | Agendador que rode um contêiner, ou um processo, até o fim |
 
-Os scripts de `db/` rodam uma vez, na criação. Num Postgres gerenciado, aplique
-os arquivos numerados em ordem, na mão, e depois `db/05_senhas.sh` ou um
-`ALTER ROLE` equivalente.
+Os scripts de `db/` rodam uma vez, na criação, pelo entrypoint do Postgres em
+contêiner. Postgres gerenciado não tem esse entrypoint: o banco nasce criado e
+vazio. Quem aplica o esquema nesse caso é:
+
+```
+python manutencao/aplicar_esquema.py "postgresql://usuario:senha@host/banco"
+```
+
+Ele aplica os `db/*.sql` na ordem do nome, uma transação por arquivo, e registra
+o que aplicou na tabela `migracao`. Reaplicar não faz nada, e é isso que torna
+a recriação do banco um comando só — o que importa em provedor cujo banco
+gratuito expira. As senhas dos dois papéis saem de `TRILHA_SENHA_READONLY` e
+`TRILHA_SENHA_APP`, como faz `db/05_senhas.sh` no contêiner.
+
+### A ressalva do `CREATEROLE`
+
+Postgres gerenciado não dá superusuário. Duas coisas que fazemos dependem de
+permissão que o provedor pode não dar, e foram medidas num banco de teste cujo
+dono não tinha `CREATEROLE`:
+
+| Operação | Sem `CREATEROLE` | Saída |
+|---|---|---|
+| `CREATE EXTENSION pg_trgm`, `unaccent` | funciona | são *trusted* desde o Postgres 13: o dono do banco as cria |
+| `CREATE ROLE` | falha | o script para antes de começar e diz para criar os dois papéis no painel do provedor |
+| `ALTER ROLE ... SET statement_timeout` | falha | sai aviso; o limite de 5 s continua valendo, posto pela própria conexão da API |
+| `ALTER ROLE ... PASSWORD` | falha | sai aviso; defina a senha no painel e use a mesma nos DSNs |
+| `GRANT` nas tabelas | funciona | quem aplicou o esquema é dono das tabelas |
+
+O tempo limite de 5 s está em dois lugares de propósito: no papel
+(`db/03_roles.sql`) e na conexão de leitura da API
+([api/db.py](api/db.py), via `TEMPO_LIMITE_LEITURA_MS`). A cerca de dentro não
+depende do provedor. Medido no banco de teste: uma consulta de 7 s é cortada
+pelo servidor mesmo com o papel sem atributo nenhum.
+
+A separação entre leitura e escrita **não** é abandonada quando falta
+`CREATEROLE`: os papéis passam a ser criados no painel do provedor, e o
+`GRANT` continua vindo do `db/03_roles.sql`. O que se perde é só a automação.
+
+## Implantar no Render, num contêiner só
+
+[render.yaml](render.yaml) descreve a implantação inteira: um serviço web
+a partir de [deploy/Dockerfile](deploy/Dockerfile) e um Postgres gratuito.
+No painel do Render: **New → Blueprint**, apontando para este repositório.
+
+### Por que um contêiner só
+
+Em desenvolvimento e no `docker-compose.prod.yml` são três peças (`db`, `api`,
+`web`). Em plano gratuito, cada serviço publicado ganha um endereço próprio, e
+front e API em endereços diferentes quebrariam a mesma origem de que o cookie
+de sessão depende — ele é `httponly`, `samesite=lax` e agora também `secure`.
+Então a imagem de implantação junta os dois: nginx serve o front estático e
+entrega `/api` ao uvicorn em `127.0.0.1`, dentro do mesmo contêiner.
+
+Dois processos numa imagem é exceção, e tem rede de segurança: se qualquer um
+dos dois morrer, [deploy/entrada.sh](deploy/entrada.sh) derruba o contêiner
+inteiro. Sem isso o uvicorn poderia morrer calado e o nginx seguiria servindo o
+front com toda chamada de API em 502 — a pior falha possível, porque parece no
+ar e não está.
+
+### O que a partida do contêiner faz
+
+1. Aplica o esquema, se `TRILHA_DSN_ADMIN` estiver definida
+   (`TRILHA_APLICAR_ESQUEMA=0` desliga). Aplicar é inofensivo, e assim não
+   existe passo manual esquecido entre criar o banco e o ar.
+2. Monta `TRILHA_DSN_RO` e `TRILHA_DSN_APP` a partir de `TRILHA_DSN_ADMIN`,
+   trocando usuário e senha pelos dos dois papéis
+   ([manutencao/dsn_papel.py](manutencao/dsn_papel.py)). O provedor entrega uma
+   connection string só, e o `render.yaml` não junta texto; a API não consulta
+   com o usuário do provedor.
+3. Substitui a porta no `nginx.conf`, confere o arquivo, e sobe os dois
+   processos.
+
+### Variáveis
+
+| Variável | De onde vem |
+|---|---|
+| `TRILHA_DSN_ADMIN` | do próprio banco, pelo `fromDatabase` do blueprint |
+| `TRILHA_SENHA_READONLY`, `TRILHA_SENHA_APP` | geradas uma vez pelo Render. O mesmo valor vai para o `ALTER ROLE` e para o DSN, então os dois lados não saem de sincronia |
+| `TRILHA_SEGREDO_SESSAO` | gerada uma vez. Se mudar, toda sessão cai |
+| `TRILHA_COOKIE_SEGURO` | `1` no ar. Fica desligado em desenvolvimento, senão o navegador nunca devolveria o cookie em `http://localhost` |
+| `TRILHA_ORIGENS_CORS` | vazia. Front e API saem do mesmo endereço, e CORS só existe para outra origem |
+| `TRILHA_LLM_API_KEY` | digitada no painel (`sync: false`), nunca no repositório |
+
+### O banco gratuito expira em 30 dias
+
+É o preço do plano. Recriar é rotina, não acidente, e por isso o esquema é
+aplicado por script:
+
+1. Crie o novo Postgres (ou deixe o blueprint criar).
+2. Aponte `TRILHA_DSN_ADMIN` do serviço web para ele.
+3. Reimplante. A partida aplica os `db/*.sql` no banco vazio.
+4. Rode a carga (abaixo). São 996 componentes, 7.686 turmas e 421.238
+   matrículas, cerca de 5 minutos, 112 MB — cabe no 1 GB do plano.
+5. `consulta` e `referencia` não voltam da fonte. Restaure da cópia de
+   segurança se quiser preservar o histórico de uso.
+
+### O que o plano gratuito custa
+
+| Limite | Efeito |
+|---|---|
+| O serviço web hiberna sem acesso | a primeira visita depois da pausa espera a imagem subir |
+| Banco expira em 30 dias | o procedimento acima |
+| Sem cron job | a carga é agendada no GitHub Actions |
 
 ## Periodicidade da carga
 
@@ -98,10 +202,26 @@ os arquivos numerados em ordem, na mão, e depois `db/05_senhas.sh` ou um
 | Currículo e Estruturas | anual, conferindo a cada período | o currículo não é versionado, a carga substitui o vínculo vigente |
 | Cursos | trimestral | tabela pequena e quase estável |
 
-Exemplo de agendamento, semanal às segundas de madrugada:
+Exemplo de agendamento em máquina própria, semanal às segundas de madrugada:
 
 ```
 0 3 * * 1  cd /opt/trilha && docker compose -f docker-compose.prod.yml run --rm carga --periodos 2025.2
+```
+
+No ar, quem agenda é o GitHub Actions
+([.github/workflows/carga.yml](.github/workflows/carga.yml)): dia 1 de cada
+mês, e por botão em **Actions → carga → Run workflow**, onde dá para escolher
+os períodos. Cron job no Render é plano pago, e a carga não é serviço
+perpétuo: sobe, roda e morre. O mesmo código roda nos três lugares; muda só o
+DSN.
+
+Antes do primeiro uso, crie o segredo `TRILHA_DSN` no repositório
+(**Settings → Secrets and variables → Actions**) com a connection string
+**externa** do banco no papel `trilha_app`. Para montá-la a partir da do
+administrador que o provedor mostra:
+
+```
+python manutencao/dsn_papel.py "<url externa do admin>" trilha_app "<senha>"
 ```
 
 A carga é idempotente: cada par conjunto-período é uma transação que apaga e
@@ -111,7 +231,7 @@ não duplica, e uma falha no meio deixa o banco como estava.
 ## Cópia de segurança
 
 ```
-./db/copia_de_seguranca.sh
+./manutencao/copia_de_seguranca.sh
 ```
 
 Só `consulta` e `referencia` entram. As oito tabelas de dados públicos são
@@ -147,7 +267,10 @@ aplicado. O esquema é pequeno e estável, o que dispensa ferramenta de migraç�
 
 Nada disto está feito, e nenhum é opcional para um sistema público:
 
-1. **TLS.** Um proxy à frente do nginx, com certificado. Hoje a pilha serve HTTP.
+1. **TLS.** Resolvido no caminho do Render, que termina TLS na borda e por isso
+   permite `TRILHA_COOKIE_SEGURO=1`. Continua faltando no `docker-compose`, que
+   serve HTTP puro: ali ainda é preciso um proxy com certificado à frente do
+   nginx.
 2. **Autenticação real, com perfis.** Hoje o acesso é anônimo e a identidade é
    um identificador de sessão assinado. As telas de coordenação não precisam ser
    públicas, e separá-las exige login.

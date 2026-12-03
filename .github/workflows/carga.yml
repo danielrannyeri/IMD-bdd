@@ -1,0 +1,92 @@
+# Carga dos dados publicos contra o banco que esta no ar.
+#
+# A carga nao e servico perpetuo: sobe, roda e morre. No Render, cron job e
+# plano pago, entao o agendamento mora aqui. O mesmo codigo roda na maquina de
+# quem desenvolve, no docker-compose.prod.yml e aqui: a diferenca e so o DSN.
+#
+# Antes do primeiro uso, crie o segredo TRILHA_DSN no repositorio
+# (Settings -> Secrets and variables -> Actions) com a connection string
+# externa do banco, no papel trilha_app. Para monta-la a partir da do
+# administrador que o provedor mostra:
+#
+#   python manutencao/dsn_papel.py "<url externa do admin>" trilha_app "<senha>"
+#
+# A senha e a que o provedor guarda em TRILHA_SENHA_APP no servico web.
+
+name: carga
+
+on:
+  # Dia 1 as 03:00 em Natal (06:00 UTC). O portal publica por periodo, nao por
+  # dia; mensal e mais que suficiente e nao castiga a fonte.
+  schedule:
+    - cron: "0 6 1 * *"
+  workflow_dispatch:
+    inputs:
+      periodos:
+        description: "Periodos, ex.: 2025.1,2025.2. Vazio carrega a janela inteira."
+        required: false
+        default: ""
+      pular_base:
+        description: "Nao regravar curso, componente, pre-requisito e curriculo"
+        type: boolean
+        required: false
+        default: false
+
+# Duas cargas ao mesmo tempo no mesmo banco nao se atropelam (o ETL usa trava
+# de aviso do Postgres), mas uma esperaria a outra gastando minuto de runner.
+concurrency:
+  group: carga
+  cancel-in-progress: false
+
+jobs:
+  carregar:
+    runs-on: ubuntu-latest
+    # A janela inteira levou cerca de 5 min medidos; o teto e folga para um
+    # portal lento, e evita runner preso por horas se a fonte travar.
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: etl/requirements.txt
+
+      - name: Instalar dependencias
+        run: pip install -r etl/requirements.txt
+
+      # Segredo e entrada do usuario vao por ambiente, nunca interpolados no
+      # script. Interpolado, o valor viraria texto do shell: um periodo com
+      # ponto e virgula executaria comando no runner que tem o segredo.
+      - name: Conferir o segredo
+        env:
+          TRILHA_DSN: ${{ secrets.TRILHA_DSN }}
+        run: |
+          if [ -z "$TRILHA_DSN" ]; then
+            echo "::error::crie o segredo TRILHA_DSN com a connection string do papel trilha_app"
+            exit 1
+          fi
+
+      - name: Carga
+        env:
+          TRILHA_DSN: ${{ secrets.TRILHA_DSN }}
+          PERIODOS: ${{ inputs.periodos }}
+          PULAR_BASE: ${{ inputs.pular_base }}
+        run: |
+          set -euo pipefail
+          argumentos=()
+          if [ -n "${PERIODOS:-}" ]; then
+            case "$PERIODOS" in
+              *[^0-9.,]*)
+                echo "::error::periodos aceita so digitos, ponto e virgula"
+                exit 1 ;;
+            esac
+            argumentos+=(--periodos "$PERIODOS")
+          fi
+          if [ "${PULAR_BASE:-}" = "true" ]; then
+            argumentos+=(--pular-base)
+          fi
+          echo "rodando: python etl/carregar.py ${argumentos[*]:-}"
+          python etl/carregar.py "${argumentos[@]}"

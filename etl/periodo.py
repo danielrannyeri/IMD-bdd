@@ -42,23 +42,27 @@ class Rejeicoes:
         return len(self.itens)
 
 
-def _ler_turmas(ano, periodo, mapa_componente, rejeicoes):
-    """Le as turmas do periodo.
+def _ler_turmas(ano, periodo, mapa_componente, escopo, rejeicoes):
+    """Le as turmas do periodo, dentro do escopo da ECT e do IMD.
 
     Devolve (turmas, horarios, mapa, fora_do_escopo), onde mapa liga o id_turma
     publicado nas matriculas a chave de quatro colunas da entidade fraca. E a
     traducao que torna R3 implementavel.
 
-    fora_do_escopo guarda os id_turma descartados por nivel de ensino, para que
-    a matricula que aponta para eles seja contada como fora do escopo e nao
-    como rejeicao. A distincao importa: a tabela rejeicao serve para perceber
-    que a fonte mudou de formato, e um filtro de escopo a tornaria ilegivel.
+    fora_do_escopo guarda os id_turma descartados por nivel de ensino ou por
+    unidade responsavel, para que a matricula que aponta para eles seja contada
+    como fora do escopo e nao como rejeicao. A distincao importa: a tabela
+    rejeicao serve para perceber que a fonte mudou de formato, e um filtro de
+    escopo a tornaria ilegivel. Em numeros: a UFRN inteira publica mais de 400
+    mil matriculas por periodo e o escopo fica com uma fracao delas, de modo
+    que sem esta separacao toda carga pareceria um desastre.
     """
     colunas = COLUNAS["turmas"]
     rotulo = f"{ano}.{periodo}"
     turmas, horarios, mapa = {}, set(), {}
     fora_do_escopo = set()
     outros_periodos = {}
+    desfeitas = 0
 
     urls = portal.recursos("turmas", rotulo)
     if not urls:
@@ -79,6 +83,20 @@ def _ler_turmas(ano, periodo, mapa_componente, rejeicoes):
                 if not codigo:
                     rejeicoes.anotar("turmas", "componente nao resolvido",
                                      numero, f"id_componente={id_componente}")
+                    continue
+
+                # Componente conhecido, mas de outra unidade. Filtro de
+                # escopo, nao falha de carga: nao entra em rejeicao.
+                if codigo not in escopo:
+                    fora_do_escopo.add(campos[ix["id_turma"]].strip())
+                    continue
+
+                # Turma desfeita nao aconteceu, e por isso nao entra nem na
+                # oferta nem no desempenho. A matricula que aponta para ela
+                # cai junto, como fora do escopo e nao como rejeicao.
+                if not dominio.turma_aconteceu(campos[ix["situacao_turma"]]):
+                    fora_do_escopo.add(campos[ix["id_turma"]].strip())
+                    desfeitas += 1
                     continue
 
                 codigo_turma = campos[ix["codigo_turma"]].strip()
@@ -120,6 +138,8 @@ def _ler_turmas(ano, periodo, mapa_componente, rejeicoes):
     if outros_periodos:
         portal.aviso(f"  AVISO {rotulo}: {sum(outros_periodos.values())} turmas de "
                      f"outro periodo no arquivo, ignoradas: {outros_periodos}")
+    if desfeitas:
+        print(f"  {rotulo}: {desfeitas} turmas desfeitas na fonte, fora da base")
 
     return turmas, horarios, mapa, fora_do_escopo
 
@@ -147,13 +167,13 @@ def _ler_matriculas(ano, periodo, rejeicoes):
     return matriculas
 
 
-def carregar(conexao, ano, periodo, cursos, mapa_componente):
+def carregar(conexao, ano, periodo, cursos, mapa_componente, escopo):
     """Carrega um periodo inteiro. Devolve o resumo impresso."""
     rotulo = f"{ano}.{periodo}"
     rejeicoes = Rejeicoes(ano, periodo)
 
     turmas, horarios, mapa_turma, fora_do_escopo = _ler_turmas(
-        ano, periodo, mapa_componente, rejeicoes)
+        ano, periodo, mapa_componente, escopo, rejeicoes)
     matriculas = _ler_matriculas(ano, periodo, rejeicoes)
 
     # Discente e um rascunho tirado das proprias matriculas: codigo pseudonimizado

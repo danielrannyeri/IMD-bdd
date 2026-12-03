@@ -44,5 +44,6 @@ def autor(request: Request, response: Response) -> str:
         max_age=config.DIAS_SESSAO * 24 * 60 * 60,
         httponly=True,
         samesite="lax",
+        secure=config.COOKIE_SEGURO,
     )
     return novo

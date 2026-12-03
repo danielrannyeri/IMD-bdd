@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { NavLink, Navigate, Route, Routes } from "react-router-dom";
 
-import { api, type Saude } from "./api/cliente";
+import { api, type Cobertura, type Saude } from "./api/cliente";
 import { executar } from "./ganchos/useConsulta";
 import { Busca } from "./telas/Busca";
 import { Componente } from "./telas/Componente";
@@ -11,17 +11,24 @@ import { Perguntar } from "./telas/Perguntar";
 
 const TELAS = [
   { para: "/", rotulo: "Busca", icone: Lupa },
-  { para: "/perguntar", rotulo: "Pergunta em portugues", icone: Fala },
-  { para: "/coordenacao", rotulo: "Coordenacao", icone: Painel },
-  { para: "/historico", rotulo: "Historico", icone: Relogio },
+  { para: "/perguntar", rotulo: "Pergunta em português", icone: Fala },
+  { para: "/coordenacao", rotulo: "Coordenação", icone: Painel },
+  { para: "/historico", rotulo: "Histórico", icone: Relogio },
 ];
 
 export default function App() {
   const [saude, setSaude] = useState<Saude | null>(null);
+  const [cobertura, setCobertura] = useState<Cobertura | null>(null);
 
   useEffect(() => {
     executar<Saude>(() => api.GET("/api/v1/saude", {})).then((estado) => {
       if (estado.fase === "pronto") setSaude(estado.dados);
+    });
+    // A lacuna da janela e informacao de rodape, nao de tela: vale para todo
+    // numero do sistema, entao fica uma vez na lateral em vez de repetida em
+    // cada grafico.
+    executar<Cobertura>(() => api.GET("/api/v1/cobertura", {})).then((estado) => {
+      if (estado.fase === "pronto") setCobertura(estado.dados);
     });
   }, []);
 
@@ -33,7 +40,7 @@ export default function App() {
           <span>
             Trilha
             <br />
-            <span className="marca-nota">IMD0401, Grupo 3</span>
+            <span className="marca-nota">ECT e IMD · UFRN</span>
           </span>
         </div>
 
@@ -55,7 +62,25 @@ export default function App() {
                 <strong style={{ color: "var(--tinta)" }}>
                   {saude.janela ? `${saude.janela.de} a ${saude.janela.ate}` : "sem dados"}
                 </strong>
+                {cobertura ? (
+                  <>
+                    <br />
+                    <span>
+                      {cobertura.periodos.length} períodos com oferta
+                    </span>
+                  </>
+                ) : null}
               </span>
+
+              {/* A lacuna aparece declarada. Um grafico que pula de 2023.2
+                  para 2024.2 sem explicacao parece defeito do sistema quando
+                  e defeito da fonte. */}
+              {cobertura && cobertura.ausentes.length > 0 ? (
+                <span className="lacuna" title={cobertura.nota}>
+                  <strong>Não carregado:</strong> {cobertura.ausentes.join(", ")}
+                </span>
+              ) : null}
+
               <span>
                 {saude.modelo_configurado
                   ? "Modelo de linguagem configurado"
@@ -67,9 +92,10 @@ export default function App() {
           )}
           <BotaoTema />
           <span>
-            Dados publicos do Portal de Dados Abertos da UFRN. Cada carga
-            substitui o periodo inteiro, entao todo numero vale para a janela
-            acima.
+            Dados públicos do Portal de Dados Abertos da UFRN, restritos à
+            Escola de Ciências e Tecnologia e ao Instituto Metrópole Digital.
+            Cada carga substitui o período inteiro, então todo número vale para
+            a janela acima.
           </span>
         </div>
       </aside>
@@ -108,6 +134,7 @@ function BotaoTema() {
 
   const proximo = tema === "escuro" ? "claro" : tema === "claro" ? "sistema" : "escuro";
   const nomes = { sistema: "Tema do sistema", claro: "Tema claro", escuro: "Tema escuro" };
+
 
   return (
     <button type="button" className="botao-tema" onClick={() => setTema(proximo)}>

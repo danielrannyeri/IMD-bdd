@@ -1,0 +1,19 @@
+# Fim de linha dos arquivos que rodam dentro de contêiner Linux.
+#
+# O Git no Windows converte para CRLF ao checar out, e o repositorio chegou a
+# guardar CRLF. Script com CRLF quebra em Linux: o `\r` entra no fim de cada
+# comando, e o interpretador reclama de `$'\r': command not found` ou executa
+# o comando errado. Vale para os tres que importam:
+#
+#   db/*.sh             o entrypoint do Postgres executa na primeira subida
+#   deploy/entrada.sh   a partida do contêiner de implantacao
+#   .github/workflows   os passos `run:` sao shell
+#
+# Forcar LF aqui vale para qualquer maquina que clone, sem depender da
+# configuracao pessoal de core.autocrlf.
+*.sh        text eol=lf
+*.sql       text eol=lf
+*.yml       text eol=lf
+*.yaml      text eol=lf
+*.template  text eol=lf
+Dockerfile  text eol=lf

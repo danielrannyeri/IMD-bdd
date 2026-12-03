@@ -24,15 +24,96 @@ class Janela(BaseModel):
     ate: str = Field(examples=["2025.2"])
 
 
+OrigemEscopo = Literal["NUCLEO", "EQUIVALENTE", "PRE_REQUISITO"]
+
+
 class Componente(BaseModel):
     codigo: str
     nome: str
     unidade_responsavel: str | None = None
+    # Por que esta materia esta na base. O sistema cobre a ECT e o IMD; o que
+    # vem de outra unidade entra como equivalente ou como pre-requisito, e a
+    # tela precisa poder dizer isso em vez de misturar tudo numa lista.
+    origem_escopo: OrigemEscopo = "NUCLEO"
+    # Ultimo periodo com turma, ou nulo quando nunca abriu turma na janela. A
+    # busca precisa disso para nao pos o codigo aposentado na frente do
+    # vigente, que tem o mesmo nome.
+    ultima_oferta: str | None = None
 
 
 class ComponenteDetalhe(Componente):
     carga_horaria: int | None = None
     tipo: str | None = None
+
+
+class Diagnostico(BaseModel):
+    """Por que uma materia aparece sem numero.
+
+    Vai junto da taxa, e nao no lugar dela: quando ha dado, motivo e COMPLETO
+    e a tela ignora este bloco. O campo nunca some da resposta, pelo mesmo
+    motivo de amostra_insuficiente.
+    """
+    motivo: Literal["SEM_TURMA", "TURMA_SEM_MATRICULA", "SEM_DESFECHO",
+                    "AMOSTRA_INSUFICIENTE", "COMPLETO"]
+    explicacao: str
+    turmas: int
+    periodos_com_turma: int
+    matriculas: int
+    encerradas: int
+    # Matricula cuja situacao nao esta em nenhum grupo de R7. Maior que zero
+    # significa que a fonte publicou algo que nenhum indicador conta.
+    nao_classificadas: int
+    primeira_oferta: str | None = None
+    ultima_oferta: str | None = None
+    situacoes: list["SituacaoContagem"] = []
+
+
+class SituacaoContagem(BaseModel):
+    """Prestacao de contas da taxa: de que situacoes ela saiu."""
+    situacao: str
+    quantas: int
+    conta_como_aprovacao: bool
+    conta_como_retencao: bool
+    fora_das_listas: bool
+
+
+class Equivalente(BaseModel):
+    """Materia pela qual esta pode ser trocada, com o numero que permite
+    decidir se a troca vale a pena."""
+    codigo: str
+    nome: str
+    unidade_responsavel: str | None = None
+    origem_escopo: OrigemEscopo
+    retidos: int
+    encerradas: int
+    taxa_retencao: float | None
+    amostra_insuficiente: bool
+    ultima_oferta: str | None = None
+
+
+class Equivalencias(BaseModel):
+    codigo: str
+    nota: str
+    itens: list[Equivalente]
+
+
+class CoberturaPeriodo(BaseModel):
+    rotulo: str = Field(examples=["2025.2"])
+    ano: int
+    periodo: int
+    turmas: int
+    matriculas: int
+
+
+class Cobertura(BaseModel):
+    """O que a base realmente tem, periodo a periodo, e o que falta.
+
+    Existe para que nenhum grafico com buraco precise ser defendido na
+    conversa: a lacuna aparece declarada, com o motivo.
+    """
+    periodos: list[CoberturaPeriodo]
+    ausentes: list[str]
+    nota: str
 
 
 class Aprovacao(BaseModel):
@@ -75,6 +156,10 @@ class ItemTrilha(BaseModel):
     encerradas: int = 0
     taxa_retencao: float | None = None
     amostra_insuficiente: bool = True
+    ultima_oferta: str | None = Field(
+        default=None,
+        description="ultimo periodo com turma; nulo quer dizer que nunca "
+                    "abriu turma na janela carregada")
 
 
 class Trilha(BaseModel):

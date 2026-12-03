@@ -31,7 +31,7 @@ from .db import aplicacao, leitura
 # mensagem melhor; quem de fato impede e o banco.
 LISTA_BRANCA = frozenset({
     "curso", "componente", "turma", "turma_horario",
-    "discente", "curriculo", "pre_requisito", "cursa",
+    "discente", "curriculo", "pre_requisito", "equivalencia", "cursa",
 })
 
 
@@ -57,12 +57,13 @@ Responda APENAS com o SQL, sem explicacao e sem ponto e virgula.
 Use somente estas tabelas e colunas:
 
 curso(id_curso, nome, unidade, grau_academico, turno)
-componente(codigo, nome, carga_horaria, tipo, unidade_responsavel)
+componente(codigo, nome, carga_horaria, tipo, unidade_responsavel, origem_escopo)
 turma(codigo_componente, codigo_turma, ano, periodo, capacidade, situacao)
 turma_horario(codigo_componente, codigo_turma, ano, periodo, horario)
 discente(id_discente, id_curso, ano_ingresso, forma_ingresso, status)
 curriculo(id_curso, codigo_componente, semestre_sugerido, obrigatoriedade)
 pre_requisito(codigo_componente, codigo_pre_requisito)
+equivalencia(codigo_componente, codigo_equivalente)
 cursa(id_discente, codigo_componente, codigo_turma, ano, periodo, media_final, numero_faltas, situacao)
 
 Regras de dominio:
@@ -79,6 +80,16 @@ Regras de dominio:
 - Abaixo de {dominio.MINIMO_AMOSTRA} matriculas encerradas a amostra e
   insuficiente para apresentar porcentagem.
 - Uma turma e identificada por codigo_componente, codigo_turma, ano e periodo.
+- A base cobre a Escola de Ciencias e Tecnologia e o Instituto Metropole
+  Digital, nao a UFRN inteira. componente.origem_escopo diz por que a materia
+  esta aqui: 'NUCLEO' e materia dessas duas unidades, 'EQUIVALENTE' e de outra
+  unidade e serve de troca para uma do nucleo, 'PRE_REQUISITO' e de outra
+  unidade e e exigida por uma do nucleo. Quando a pergunta nao disser o
+  contrario, restrinja a origem_escopo = 'NUCLEO'.
+- equivalencia esta gravada nos dois sentidos, entao basta filtrar por
+  codigo_componente; nao faca UNION com o sentido inverso.
+- A tabela curso cobre a UFRN inteira, porque quem cursa uma materia do IMD
+  vem de muitos cursos. Nao suponha que todo curso seja da ECT ou do IMD.
 - Sempre SELECT; nunca escreva nos dados.
 """
 

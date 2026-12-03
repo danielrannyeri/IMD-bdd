@@ -1,0 +1,76 @@
+# nginx do contêiner unico de implantacao.
+#
+# E um nginx.conf inteiro, e nao um trecho de conf.d, porque o processo roda
+# sem privilegio: pid, logs e diretorios temporarios precisam apontar para
+# lugar que o usuario trilha possa escrever, e isso nao se configura de dentro
+# de um bloco server.
+#
+# ${PORT} e substituido na partida pelo entrypoint. Render, Railway e Fly
+# escolhem a porta e a entregam nessa variavel; fixar 80 faria o servico subir
+# e nunca receber requisicao.
+
+worker_processes 1;
+pid /tmp/nginx.pid;
+error_log /dev/stderr warn;
+
+events {
+    worker_connections 1024;
+}
+
+http {
+    include /etc/nginx/mime.types;
+    default_type application/octet-stream;
+    access_log /dev/stdout;
+
+    # Sem privilegio, os caminhos padrao em /var/cache/nginx nao sao gravaveis.
+    client_body_temp_path /tmp/nginx/client;
+    proxy_temp_path       /tmp/nginx/proxy;
+    fastcgi_temp_path     /tmp/nginx/fastcgi;
+    uwsgi_temp_path       /tmp/nginx/uwsgi;
+    scgi_temp_path        /tmp/nginx/scgi;
+
+    sendfile on;
+    keepalive_timeout 65;
+
+    gzip on;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+    gzip_min_length 1024;
+
+    server {
+        listen ${PORT};
+        server_name _;
+
+        root /app/web;
+        index index.html;
+
+        # O roteamento e do lado do cliente. Sem este desvio, abrir
+        # /coordenacao direto ou recarregar a pagina devolveria 404.
+        location / {
+            try_files $uri $uri/ /index.html;
+        }
+
+        # Os arquivos com hash no nome podem ser guardados para sempre; o
+        # index nunca, senao o navegador fica preso numa versao antiga.
+        location /assets/ {
+            expires 1y;
+            add_header Cache-Control "public, immutable";
+        }
+
+        location = /index.html {
+            add_header Cache-Control "no-cache";
+        }
+
+        # A API na mesma origem. E isto que faz o cookie de sessao assinado
+        # funcionar sem CORS com credencial, e e a razao de front e API
+        # viajarem na mesma imagem: em servico gratuito, separa-los daria dois
+        # enderecos publicos e o cookie morreria entre eles.
+        location /api/ {
+            proxy_pass http://127.0.0.1:8000;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_read_timeout 30s;
+        }
+    }
+}

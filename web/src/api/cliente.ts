@@ -27,7 +27,14 @@ export type Aprovacao = Esquema["Aprovacao"];
 export type AprovacaoSerie = Esquema["AprovacaoSerie"];
 export type Componente = Esquema["Componente"];
 export type ComponenteDetalhe = Esquema["ComponenteDetalhe"];
+export type Cobertura = Esquema["Cobertura"];
 export type Curso = Esquema["Curso"];
+export type Diagnostico = Esquema["Diagnostico"];
+export type Equivalencias = Esquema["Equivalencias"];
+export type Equivalente = Esquema["Equivalente"];
+/** Por que a materia esta na base: ECT/IMD, equivalente ou pre-requisito. */
+export type OrigemEscopo = Componente["origem_escopo"];
+export type SituacaoContagem = Esquema["SituacaoContagem"];
 export type Gargalo = Esquema["Gargalo"];
 export type ItemHistorico = Esquema["ItemHistorico"];
 export type MaisCitado = Esquema["MaisCitado"];

@@ -72,10 +72,10 @@ export function Perguntar() {
   return (
     <>
       <header className="cabecalho-tela">
-        <h1>Pergunta em portugues</h1>
+        <h1>Pergunta em português</h1>
         <p>
-          A pergunta vira uma consulta SQL de leitura, que roda num usuario de
-          banco com permissao de SELECT em oito tabelas e tempo limite de cinco
+          A pergunta vira uma consulta SQL de leitura, que roda num usuário de
+          banco com permissão de SELECT em oito tabelas e tempo limite de cinco
           segundos. Nenhum registro da base e enviado ao modelo: ele recebe o
           esquema, nunca dado.
         </p>
@@ -156,9 +156,9 @@ export function Perguntar() {
                   <div style={{ marginTop: "var(--r5)" }}>
                     <h3 style={{ marginBottom: "var(--r2)" }}>Avaliar a resposta</h3>
                     <p className="nota" style={{ marginBottom: "var(--r3)" }}>
-                      As cercas garantem que a consulta nao escreva, nao vaze e nao
+                      As cercas garantem que a consulta não escreva, não vaze e não
                       derrube o banco. Nenhuma delas garante que ela responda a
-                      pergunta certa, e e por isso que esta avaliacao existe.
+                      pergunta certa, e é por isso que esta avaliação existe.
                     </p>
                     <div style={{ display: "flex", gap: "var(--r2)", flexWrap: "wrap" }}>
                       {(["UTIL", "INUTIL", "ERRADA"] as const).map((valor) => (
@@ -172,7 +172,7 @@ export function Perguntar() {
                     {avaliada ? (
                       <p className="nota" style={{ marginTop: "var(--r2)" }}>
                         Avaliada como {avaliada}. Aparece no seu{" "}
-                        <Link to="/historico">historico</Link>.
+                        <Link to="/historico">histórico</Link>.
                       </p>
                     ) : null}
                     {erroAvaliacao ? (
@@ -214,7 +214,7 @@ function ResultadoTabela({ resposta }: { resposta: Resposta }) {
   const linhas = resposta.linhas ?? [];
 
   if (linhas.length === 0) {
-    return <Vazio>A consulta rodou sem erro e nao devolveu linha alguma.</Vazio>;
+    return <Vazio>A consulta rodou sem erro e não devolveu linha alguma.</Vazio>;
   }
 
   return (
@@ -250,8 +250,8 @@ function ResultadoTabela({ resposta }: { resposta: Resposta }) {
       </div>
       {linhas.length === 100 ? (
         <p className="nota" style={{ marginTop: "var(--r2)" }}>
-          Teto de 100 linhas alcancado. O SQL e envelopado para forcar esse limite,
-          o que funciona mesmo quando a consulta traz o seu proprio LIMIT.
+          Teto de 100 linhas alcançado. O SQL é envelopado para forçar esse limite,
+          o que funciona mesmo quando a consulta traz o seu próprio LIMIT.
         </p>
       ) : null}
     </>
